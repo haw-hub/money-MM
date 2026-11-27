@@ -1,0 +1,16 @@
+import {describe,it,expect,vi,afterEach} from 'vitest';
+import {render,screen,fireEvent,cleanup,waitFor} from '@testing-library/react';
+import {validateReceipt,receiptCanvas,RECEIPT_MAX_BYTES} from '@/lib/receipts/image';
+import {ReceiptScanner} from '@/components/receipts/scanner';
+const scan=vi.hoisted(()=>vi.fn());
+vi.mock('@/lib/receipts/scan',()=>({scanReceipt:scan}));
+afterEach(()=>{cleanup();vi.unstubAllGlobals();scan.mockReset();});
+const fake=(type:string,bytes:number[],size=bytes.length)=>({type,size,slice:()=>({arrayBuffer:async()=>new Uint8Array(bytes).buffer})}) as File;
+describe('receipt privacy and input boundary',()=>{
+ it.each([['image/jpeg',[255,216,255]],['image/png',[137,80,78,71,13,10,26,10]],['image/webp',[82,73,70,70,0,0,0,0,87,69,66,80]]] as const)('accepts signature-matched %s',async(type,bytes)=>{await expect(validateReceipt(fake(type,[...bytes]))).resolves.toBeUndefined();});
+ it('rejects empty, oversized, spoofed, SVG and PDF before decoding',async()=>{for(const f of [fake('image/jpeg',[255,216,255],0),fake('image/jpeg',[255,216,255],RECEIPT_MAX_BYTES+1),fake('image/jpeg',[60,115,118,103]),fake('image/svg+xml',[255,216,255]),fake('application/pdf',[37,80,68,70])])await expect(validateReceipt(f)).rejects.toThrow();});
+ it('closes excessively large decoded images before creating a canvas',async()=>{const close=vi.fn();vi.stubGlobal('createImageBitmap',vi.fn().mockResolvedValue({width:10000,height:10000,close}));await expect(receiptCanvas(fake('image/jpeg',[255,216,255]))).rejects.toThrow('RECEIPT_DIMENSIONS');expect(close).toHaveBeenCalled();});
+ it('does nothing without separate local processing consent',()=>{render(<ReceiptScanner my={false} onText={vi.fn()}/>);expect(screen.getByLabelText(/Receipt image/)).toBeDisabled();expect(screen.getByRole('button',{name:'Recognize text'})).toBeDisabled();expect(scan).not.toHaveBeenCalled();});
+ it('only sends reviewed text to the composer after explicit use, never calls an API',async()=>{const onText=vi.fn(),fetch=vi.fn();vi.stubGlobal('fetch',fetch);scan.mockResolvedValue({text:'Today Cash Food 5000',confidence:87});render(<ReceiptScanner my={false} onText={onText}/>);fireEvent.click(screen.getByRole('checkbox'));fireEvent.change(screen.getByLabelText(/Receipt image/),{target:{files:[new File(['x'],'private.jpg',{type:'image/jpeg'})]}});fireEvent.click(screen.getByRole('button',{name:'Recognize text'}));await waitFor(()=>expect(screen.getByLabelText(/Unsaved OCR text/)).toHaveValue('Today Cash Food 5000'));expect(onText).not.toHaveBeenCalled();fireEvent.change(screen.getByLabelText(/Unsaved OCR text/),{target:{value:'Today Cash Food 4000'}});fireEvent.click(screen.getByRole('button',{name:'Use reviewed text'}));expect(onText).toHaveBeenCalledWith('Today Cash Food 4000');expect(fetch).not.toHaveBeenCalled();expect(screen.queryByLabelText(/Unsaved OCR text/)).not.toBeInTheDocument();});
+ it('revoking local consent clears the selected image and text',()=>{render(<ReceiptScanner my={false} onText={vi.fn()}/>);fireEvent.click(screen.getByRole('checkbox'));fireEvent.change(screen.getByLabelText(/Receipt image/),{target:{files:[new File(['x'],'r.png',{type:'image/png'})]}});fireEvent.click(screen.getByRole('checkbox'));expect(screen.getByLabelText(/Receipt image/)).toBeDisabled();expect(scan).not.toHaveBeenCalled();});
+});

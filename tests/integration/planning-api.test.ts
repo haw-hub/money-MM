@@ -1,0 +1,15 @@
+import {beforeEach,it,expect,vi} from 'vitest';
+const db=vi.hoisted(()=>({auth:{getUser:vi.fn()},rpc:vi.fn()}));
+vi.mock('@/lib/supabase/server',()=>({createClient:async()=>db}));
+vi.mock('@/lib/supabase/config',()=>({supabaseConfig:()=>({url:'https://example.test',key:'test'})}));
+import {POST} from '@/app/api/planning/route';
+const id='10000000-0000-4000-8000-000000000001',body={operation:'fund.save',request_key:id,payload:{wallet_id:id,amount:'10000'}};
+const request=(data:unknown=body,origin='http://localhost')=>new Request('http://localhost/api/planning',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(data)});
+beforeEach(()=>{vi.clearAllMocks();db.auth.getUser.mockResolvedValue({data:{user:{id}},error:null});db.rpc.mockResolvedValue({data:id,error:null});});
+it('planning endpoint rejects cross-site writes before contacting database',async()=>{expect((await POST(request(body,'https://evil.test'))).status).toBe(403);expect(db.rpc).not.toHaveBeenCalled();});
+it('planning endpoint requires verified auth',async()=>{db.auth.getUser.mockResolvedValue({data:{user:null},error:null});expect((await POST(request())).status).toBe(401);});
+it('planning endpoint rejects identity injection',async()=>{expect((await POST(request({...body,payload:{...body.payload,user_id:id}}))).status).toBe(400);expect(db.rpc).not.toHaveBeenCalled();});
+it('planning endpoint forwards exact persistent request key and operation',async()=>{expect((await POST(request())).status).toBe(200);expect(db.rpc).toHaveBeenCalledWith('planning_mutate',body);});
+it('planning endpoint reports safe version conflicts',async()=>{db.rpc.mockResolvedValue({error:{code:'P0001',message:'STALE_VERSION private details'}});const result=await POST(request());expect(result.status).toBe(409);expect(await result.json()).toEqual({error:'STALE_VERSION'});});
+it('planning endpoint never fabricates successful persistence when migration absent',async()=>{db.rpc.mockResolvedValue({error:{code:'PGRST202'}});expect((await POST(request())).status).toBe(503);});
+it('planning endpoint bounds malformed and overlarge bodies',async()=>{expect((await POST(request({large:'x'.repeat(17000)}))).status).toBe(400);expect(db.rpc).not.toHaveBeenCalled();});

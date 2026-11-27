@@ -1,0 +1,41 @@
+import { describe,expect,it } from "vitest";
+import { addDays,dailyAllowance,localDate,money,planningDays,summarize,walletBalances } from "@/lib/finance/engine";
+import type { Entry,Snapshot,Wallet } from "@/lib/finance/types";
+const wallets:Wallet[]=[{id:"a",name:"Cash",type:"cash",currency:"MMK",opening_balance:"100000",include_in_total:true,archived:false,color:"#7567F8",version:1},{id:"b",name:"Bank",type:"bank",currency:"MMK",opening_balance:"200000",include_in_total:true,archived:false,color:"#7567F8",version:1}];
+function tx(values:Partial<Entry>={}):Entry{return {id:"t",wallet_id:"a",destination_wallet_id:null,category_id:"c",refund_of:null,kind:"expense",amount:"10000",description:"Test",notes:"",occurred_on:"2026-11-26",version:1,...values};}
+function summary(entries:Entry[]=[],ws=wallets){return summarize({wallets:ws,transactions:entries,categories:[]} as Snapshot,"2026-11-26");}
+describe("exact finance engine",()=>{
+  it("opening funds are assets and never monthly income",()=>{expect(summary()).toMatchObject({total:"300000",income:"0",expense:"0"});});
+  it("received income increases balance and monthly income",()=>expect(summary([tx({kind:"income",amount:"1200000"})])).toMatchObject({total:"1500000",income:"1200000",expense:"0"}));
+  it("expenses reduce balance",()=>expect(summary([tx()])).toMatchObject({total:"290000",expense:"10000",todayExpense:"10000"}));
+  it("transfer changes both wallets without income or expense",()=>{const result=summary([tx({kind:"transfer",category_id:null,destination_wallet_id:"b"})]);expect(result).toMatchObject({total:"300000",income:"0",expense:"0",balances:{a:"90000",b:"210000"}});});
+  it("refund reverses expense and increases money without income",()=>expect(summary([tx(),tx({kind:"refund",refund_of:"t",amount:"4000"})])).toMatchObject({total:"294000",income:"0",expense:"6000"}));
+  it("late refund can make current-month expense negative",()=>expect(summary([tx({occurred_on:"2026-10-01"}),tx({kind:"refund",refund_of:"t",amount:"4000"})])).toMatchObject({expense:"-4000",income:"0"}));
+  it.each(["5000","-5000"])("adjustment %s changes balance only",amount=>{const result=summary([tx({kind:"adjustment",amount,category_id:null})]);expect(result.total).toBe((BigInt(300000)+BigInt(amount)).toString());expect(result.income).toBe("0");expect(result.expense).toBe("0");});
+  it("editing is reflected by deriving from replacement entries",()=>expect(summary([tx({amount:"25000"})]).total).toBe("275000"));
+  it("deletion removes the ledger effect",()=>{expect(summary([tx()]).total).toBe("290000");expect(summary([]).total).toBe("300000");});
+  it("hidden wallets are excluded but transfers still reconcile",()=>{const ws=wallets.map(w=>({...w,include_in_total:w.id==="a"}));expect(summary([tx({kind:"transfer",category_id:null,destination_wallet_id:"b"})],ws).total).toBe("90000");});
+  it("archiving does not erase assets",()=>expect(summary([],wallets.map(w=>({...w,archived:true}))).total).toBe("300000"));
+  it("dedicated savings wallets are protected without double deduction",()=>{const ws=wallets.map(w=>({...w,type:w.id==="b"?"savings":w.type}));expect(summarize({wallets:ws,transactions:[],categories:[]},"2026-11-26",null,[{funding_id:"goal",wallet_id:"b",amount:"50000"}])).toMatchObject({total:"300000",protected:"200000",liquid:"100000",spendable:"100000"});});
+  it("negative savings balance still reduces available assets",()=>expect(summary([],wallets.map(w=>w.id==="b"?{...w,type:"savings",opening_balance:"-200000"}:w))).toMatchObject({total:"-100000",spendable:"-100000"}));
+  it("many transfers conserve exact assets",()=>{const entries=Array.from({length:100},(_,i)=>tx({id:String(i),kind:"transfer",category_id:null,wallet_id:i%2?"a":"b",destination_wallet_id:i%2?"b":"a",amount:String(1000+i)}));expect(summary(entries)).toMatchObject({total:"300000",income:"0",expense:"0"});});
+  it("future transactions do not count as received",()=>expect(summary([tx({kind:"income",occurred_on:"2026-11-27"})]).income).toBe("0"));
+  it("negative balance and funding shortfall are visible",()=>expect(summary([tx({amount:"400000"})])).toMatchObject({total:"-100000",spendable:"-100000",shortfall:"100000"}));
+  it("one funded allocation linked to both goal and reservation is deducted once",()=>{const allocation={funding_id:"fund",wallet_id:"a",amount:"50000"};expect(summarize({wallets,transactions:[],categories:[]},"2026-11-26",null,[allocation,allocation])).toMatchObject({total:"300000",protected:"50000",spendable:"250000"});});
+  it("rejects conflicting duplicate funding allocations",()=>expect(()=>summarize({wallets,transactions:[],categories:[]},"2026-11-26",null,[{funding_id:"fund",wallet_id:"a",amount:"1"},{funding_id:"fund",wallet_id:"a",amount:"2"}])).toThrow());
+  it("daily allowance adds today's expense back once before planning",()=>expect(dailyAllowance(BigInt(90000),BigInt(10000),5)).toEqual({allowance:"20000",remaining:"10000",days:5}));
+  it("overspending is shown as a negative daily remainder",()=>expect(dailyAllowance(BigInt(50000),BigInt(50000),5)).toMatchObject({allowance:"20000",remaining:"-30000"}));
+  it("new income and released protection affect daily allowance",()=>{expect(dailyAllowance(BigInt(150000),BigInt(0),5).allowance).toBe("30000");expect(dailyAllowance(BigInt(100000),BigInt(0),5).allowance).toBe("20000");});
+  it("zero days cannot divide by zero",()=>expect(dailyAllowance(BigInt(100),BigInt(0),0).allowance).toBe("100"));
+  it("negative allowance rounds down conservatively",()=>expect(dailyAllowance(BigInt(-1),BigInt(0),3).allowance).toBe("-1"));
+  it("missing income schedule plans to month end inclusive",()=>expect(planningDays("2026-11-26",null)).toBe(5));
+  it("salary today uses the next month without assuming income was received",()=>expect(planningDays("2026-11-26",26)).toBe(30));
+  it("salary day 31 clamps to February in a leap year",()=>expect(planningDays("2028-02-28",31)).toBe(1));
+  it("month end, leap day and year rollover are deterministic",()=>{expect(addDays("2028-02-28",1)).toBe("2028-02-29");expect(addDays("2026-12-31",1)).toBe("2027-01-01");});
+  it("Yangon month boundary uses UTC+06:30",()=>{expect(localDate(new Date("2026-10-31T17:29:59Z"))).toBe("2026-10-31");expect(localDate(new Date("2026-10-31T17:30:00Z"))).toBe("2026-11-01");});
+  it("year and leap transitions use the user's timezone",()=>expect(localDate(new Date("2028-02-28T17:30:00Z"))).toBe("2028-02-29"));
+  it("totals exceeding JS safe integers remain exact",()=>{const ws=wallets.map(w=>({...w,opening_balance:"9007199254740993"}));expect(summary([],ws).total).toBe("18014398509481986");});
+  it.each([NaN,Infinity,0.1,Number.MAX_SAFE_INTEGER+1])("rejects unsafe numeric input %s",value=>expect(()=>money(value)).toThrow());
+  it("rejects unknown wallet references instead of silently dropping money",()=>expect(()=>walletBalances(wallets,[tx({wallet_id:"missing"})],"2026-11-26")).toThrow());
+  it("weekly totals and category totals agree with refunds",()=>{const result=summary([tx(),tx({kind:"refund",amount:"2000"})]);expect(result.week.at(-1)?.amount).toBe("8000");expect(result.categories).toEqual([{id:"c",amount:"8000"}]);});
+});

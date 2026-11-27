@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Money MM — AI Personal Finance
 
-## Getting Started
+Mobile-first, bilingual personal finance for Myanmar. Phases 1–4 provide the exact financial ledger and planning system. Phase 5 adds bilingual AI extraction/confirmation, fact-grounded chat, budget proposals, privacy controls and persistent quotas. Phase 6 adds reports, calendar, filtered CSV, explicit-consent local receipt OCR and install/offline PWA refinements. All five hosted migrations are applied; Phase 6 needs no new SQL. AI is optional and requires an operator-verified eligible free-tier key/model and consent. This is not yet production-ready.
 
-First, run the development server:
+## Local development
+
+Requirements: Node.js 24 LTS recommended and pnpm 11.25.0.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000/login`. Without credentials, Auth shows a setup notice. The isolated Phase 1 design fixture remains at `/preview` with labeled demo figures. Authenticated routes `/app`, `/app/records` and `/app/wallets` use actual persisted records, with zero/empty states for new accounts. `/app/settings` edits profile/preferences.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+For a fresh project, copy `.env.example` to `.env.local`, enter a real Supabase URL/publishable key and apply migrations in filename order. Existing Phase 4 installations need only `202611270005_ai.sql` once; never rerun setup or applied migrations. The current hosted project has all five migrations and authenticated AI state/UI reads work. Restart/rebuild after environment changes. No service-role key is required, and core finance needs no AI key. Full configuration: [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Open `/app/planning` for monthly/category budgets, fixed/custom percentage allocation, reservations, shared funding pots, goals, bills, recurring rules, custom spending horizon and in-app reminders. Funding is an earmark of existing assets, never fictional income. Confirmed payments create a single linked expense; recurrence runs only after confirmation. There is no automatic salary receipt or external notification delivery.
 
-## Learn More
+Open `/app/reports` for exact selected-period/wallet totals, comparisons, responsive charts and CSV, and `/app/calendar` for recorded vs planned events. At `/app/ai`, receipt recognition requires separate local-processing consent; images never leave the browser. Review/remove sensitive text before separately asking AI. `pnpm dev`, `pnpm build` and E2E prepare same-origin English/Myanmar OCR assets and install icons from locked dependencies; generated `public/ocr` is ignored. OCR is loaded only on demand, not during dashboard startup. No offline write queue or financial data cache is provided.
 
-To learn more about Next.js, take a look at the following resources:
+## Checks
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`pnpm test:e2e` creates a separate Auth-disabled production build in `.next-e2e`, then tests port 3100. Public Supabase settings are overridden empty; Next still reads other `.env.local` settings, so it is not a fully hermetic secret-free environment. SQL tests execute actual migrations/functions/policies in PGlite, with Supabase platform auth primitives emulated. API/form tests mock provider transport. Tests do not inject financial records into the live personal account.
 
-## Deploy on Vercel
+Open `/app/ai` for private provider/summary/history choices, extraction/chat/budget requests and editable unconfirmed proposals. Configure an operator-verified free-tier Groq account/model and `GROQ_FREE_TIER_CONFIRMED=true` only after reviewing current eligibility, quotas and data terms. Gemini compatibility is implemented but real personal-finance calls are policy-blocked under its current unpaid terms. No key/model is invented, no paid switch occurs, and no live inference is claimed without credentials. See [`docs/AI_SPECIFICATION.md`](./docs/AI_SPECIFICATION.md).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Run `pnpm check:supabase --phase5` for anonymous schema/access checks (missing migrations exit nonzero). Actual results and hosted acceptance limits live in [`docs/PROJECT_STATUS.md`](./docs/PROJECT_STATUS.md). Work stops after Phase 6. No external deployment, paid services or direct privileged hosted database mutation was performed by the agent.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The comprehensive Phase 7 audit found unresolved currency-validation/OCR-cancellation gaps and release acceptance blockers despite passing local regressions. Live AI budget verification hit provider HTTP 429. Read the current audit at the top of PROJECT_STATUS and the approval-gated deployment runbook before any release; no deployment is authorized.

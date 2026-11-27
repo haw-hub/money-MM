@@ -1,0 +1,13 @@
+import {beforeEach,it,expect,vi} from 'vitest';
+const fixture=vi.hoisted(()=>({rpc:vi.fn(),from:vi.fn()}));
+vi.mock('server-only',()=>({}));vi.mock('@/lib/auth/session',()=>({requireUser:async()=>({supabase:fixture,user:{id:'test'}})}));
+vi.mock('next/navigation',()=>({redirect:(path:string)=>{throw new Error(`REDIRECT:${path}`);}}));
+import {loadFinance} from '@/lib/services/finance';
+const legacy={wallets:[],transactions:[],categories:[]};
+const plans={...legacy,plans:[],funds:[],occurrences:[],reads:[],spending_until:null,timezone:'Asia/Yangon',expected_income:'100000',contributions:[]};
+beforeEach(()=>{vi.clearAllMocks();fixture.from.mockImplementation((table:string)=>({select:()=>({eq:()=>({single:async()=>({data:table==='profiles'?{display_name:'Test',onboarding_completed_at:'2026-01-01'}:{language:'my',timezone:'Asia/Yangon',salary_day:null},error:null})})})}));fixture.rpc.mockResolvedValue({data:plans,error:null});});
+it('new consistent snapshot carries actual ledger and planning calculations',async()=>{const result=await loadFinance();expect(result).toMatchObject({planningRequired:false,summary:{total:'0',income:'0',protected:'0'},planning:{allocated:'0'}});expect(fixture.rpc).toHaveBeenCalledWith('planning_snapshot');});
+it('missing Phase 4 migration preserves Phase 3 data without claiming planning works',async()=>{fixture.rpc.mockImplementation(async(name:string)=>name==='planning_snapshot'?{data:null,error:{code:'PGRST202'}}:{data:legacy,error:null});expect(await loadFinance()).toMatchObject({planningRequired:true,summary:{total:'0'}});expect(fixture.rpc).toHaveBeenCalledWith('finance_snapshot');});
+it('missing both migrations renders migration-required instead of fabricated data',async()=>{fixture.rpc.mockResolvedValue({data:null,error:{code:'PGRST202'}});expect(await loadFinance()).toEqual({migrationRequired:true});});
+it('network/permission failures never silently fall back to stale zero plans',async()=>{fixture.rpc.mockResolvedValue({data:null,error:{code:'42501'}});await expect(loadFinance()).rejects.toThrow('Financial data unavailable');expect(fixture.rpc).toHaveBeenCalledTimes(1);});
+it('malformed planning snapshots fail validation instead of counting unsafe values',async()=>{fixture.rpc.mockResolvedValue({data:{...plans,expected_income:100000},error:null});await expect(loadFinance()).rejects.toThrow();});

@@ -1,0 +1,23 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+import {ScanLine} from 'lucide-react';
+import type {ScanControl} from '@/lib/receipts/scan';
+export function ReceiptScanner({my,onText,disabled=false}:{my:boolean;onText:(text:string)=>void;disabled?:boolean}){
+ const [consent,setConsent]=useState(false),[file,setFile]=useState<File|null>(null),[language,setLanguage]=useState<'eng'|'eng+mya'>('eng+mya'),[busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[text,setText]=useState(''),[status,setStatus]=useState('');
+ const control=useRef<ScanControl>({cancel:()=>{}}),generation=useRef(0),input=useRef<HTMLInputElement>(null);
+ useEffect(()=>()=>{generation.current++;control.current.cancel();},[]);
+ function clear(){generation.current++;control.current.cancel();setBusy(false);setText('');setFile(null);setStatus('');setProgress(0);if(input.current)input.current.value='';}
+ async function scan(){if(!file||!consent||disabled||busy)return;const run=++generation.current;setBusy(true);setStatus('');setText('');try{
+  const {scanReceipt}=await import('@/lib/receipts/scan');if(run!==generation.current)return;
+  const ownControl:ScanControl={cancel:()=>{}};control.current=ownControl;
+  const result=await scanReceipt(file,language,n=>{if(run===generation.current)setProgress(n);},ownControl);
+  if(run!==generation.current)return;
+  setText(result.text);setFile(null);if(input.current)input.current.value='';setStatus(result.text.trim()?(my?`OCR ယုံကြည်မှု ${result.confidence}% — ပမာဏနှင့် စာသားအားလုံး ပြန်စစ်ပါ။`:`OCR confidence ${result.confidence}% — review every amount and label.`):(my?'စာသား မဖတ်နိုင်ပါ။ ပုံကြည်လင်အောင် ပြန်ရိုက်ပါ သို့မဟုတ် ကိုယ်တိုင်ထည့်ပါ။':'No text recognized. Try a clearer photo or manual entry.'));
+ }catch{if(run===generation.current)setStatus(my?'ဖတ်မရပါ။ JPEG/PNG/WebP၊ 8 MB နှင့် 20 megapixels အောက် ပုံသာ သုံးပါ။ ကိုယ်တိုင်စာရင်းထည့်နိုင်ပါသည်။':'Could not scan. Use JPEG/PNG/WebP up to 8 MB and 20 megapixels. Manual entry remains available.');}finally{if(run===generation.current)setBusy(false);}}
+ return <details className="card receipt-scanner"><summary><ScanLine size={19}/>{my?'ပြေစာမှ စာသားဖတ်ရန်':'Scan a receipt'}</summary><p>{my?'ပုံကို ဒီ browser ထဲမှာပဲ ဖတ်မည်။ ပုံကို server/AI ဆီ မတင်ပါ၊ မသိမ်းပါ။ OCR ဖိုင်များကို ဤ app မှ download လုပ်မည်။ စာသားထဲမှ ဖုန်း၊ လိပ်စာ၊ ဘဏ်အကောင့်နှင့် ကိုယ်ရေးဒေတာ ဖယ်ရှားပါ။':'Recognition runs in this browser. The image is never uploaded to a server/AI or saved. OCR assets download from this app. Remove phone numbers, addresses, bank details and personal data from recognized text.'}</p>
+ <label className="check-field"><input type="checkbox" checked={consent} disabled={disabled} onChange={e=>{setConsent(e.target.checked);if(!e.target.checked)clear();}}/>{my?'ဤပုံကို စက်ထဲတွင် စာဖတ်ရန် ခွင့်ပြုသည်။':'I consent to processing this image locally.'}</label>
+ <fieldset disabled={!consent||busy||disabled}><label className="field">{my?'ပြေစာပုံ (JPEG/PNG/WebP၊ 8 MB အောက်)':'Receipt image (JPEG/PNG/WebP, up to 8 MB)'}<input ref={input} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{setFile(e.target.files?.[0]??null);setText('');setStatus('');}}/></label><label className="field">{my?'စာဖတ်ဘာသာစကား':'OCR language'}<select value={language} onChange={e=>setLanguage(e.target.value as 'eng'|'eng+mya')}><option value="eng+mya">မြန်မာ + English</option><option value="eng">English</option></select></label><button className="secondary-button" disabled={!file} onClick={()=>void scan()}>{my?'ပုံမှ စာဖတ်မည်':'Recognize text'}</button></fieldset>
+ {busy&&<p role="status">{my?'စက်ထဲတွင် ဖတ်နေသည်':'Recognizing locally'} · {progress}%</p>}{status&&<p role="status">{status}</p>}
+ {text&&<><label className="field">{my?'သိမ်းမထားသေးသော OCR စာသား — ကိုယ်ရေးဒေတာ ဖယ်ရှားပါ':'Unsaved OCR text — remove personal data'}<textarea maxLength={3000} value={text} disabled={disabled} onChange={e=>setText(e.target.value)}/></label><p className="finance-help">{my?'ရက်စွဲ၊ wallet၊ category နှင့် ပမာဏကို ပြန်စစ်ပါ။ စာသားသုံးခြင်းက AI ဆီ မပို့သေးပါ။ Ask AI ကို သီးခြားနှိပ်ပြီး အဆိုပြုချက်ကို အတည်ပြုမှသာ ငွေစာရင်းသိမ်းမည်။':'Verify date, wallet, category and amounts. Using text does not send it to AI. Ask AI separately, then explicitly confirm the editable proposal to save a record.'}</p><button disabled={disabled||!text.trim()} className="secondary-button" onClick={()=>{onText(text);clear();}}>{my?'ပြန်စစ်မည့် စာသားအဖြစ် သုံးမည်':'Use reviewed text'}</button></>}
+ <button className="secondary-button" disabled={disabled} onClick={clear}>{busy?(my?'ရပ်ပြီး ရှင်းမည်':'Cancel and clear'):(my?'ပုံ/စာသား ရှင်းမည်':'Clear image and text')}</button></details>;
+}

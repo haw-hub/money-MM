@@ -1,3 +1,11 @@
+# Money MM Engineering Rules
+
+- Preserve exact integer money semantics and keep finance logic independent of React.
+- Authenticate on the server, derive identity from session, validate inputs, verify ownership, and rely on RLS as defense in depth.
+- Never expose secrets, store editable balances, count transfers/reservations as expenses, or let AI write without explicit confirmation.
+- Treat English and Myanmar Unicode, mobile widths from 320px, dark mode, accessibility, and Asia/Yangon boundaries as release requirements.
+- Keep docs and `docs/PROJECT_STATUS.md` synchronized. Report only tests actually run. Do not deploy or enable billing without authorization.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
