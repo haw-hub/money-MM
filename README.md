@@ -1,5 +1,7 @@
 # Money MM — AI Personal Finance
 
+Personal app: **https://moneymm.vercel.app**. The user-authorized GitHub → Vercel release is live; exact source/deployment, verification and remaining acceptance limits are recorded in [`docs/PROJECT_STATUS.md`](./docs/PROJECT_STATUS.md). No paid service or hosted financial test records were enabled.
+
 Mobile-first, bilingual personal finance for Myanmar. Phases 1–4 provide the exact financial ledger and planning system. Phase 5 adds bilingual AI extraction/confirmation, fact-grounded chat, budget proposals, privacy controls and persistent quotas. Phase 6 adds reports, calendar, filtered CSV, explicit-consent local receipt OCR and install/offline PWA refinements. All five hosted migrations are applied; Phase 6 needs no new SQL. AI is optional and requires an operator-verified eligible free-tier key/model and consent. This is not yet production-ready.
 
 ## Local development
