@@ -1,7 +1,8 @@
 import "server-only";
 import { z } from "zod";
-import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
+import {getAccountBasics} from './account';
+import {cache} from 'react';
 import { localDate } from "@/lib/finance/engine";
 import {planningSummary} from "@/lib/finance/planning";
 import type {PlanningSnapshot} from "@/lib/finance/planning";
@@ -17,15 +18,12 @@ const planningSchema=snapshotSchema.extend({
   occurrences:z.array(z.object({item_id:z.uuid(),transaction_id:z.uuid(),occurred_on:z.string()})),reads:z.array(z.string()),
   spending_until:z.string().nullable(),timezone:z.string(),expected_income:money,contributions:z.array(z.object({funding_id:z.uuid(),amount:money,created_at:z.string()})),
 });
-export async function loadFinance() {
-  const {supabase,user}=await requireUser();
-  const [profile,settings,result]=await Promise.all([
-    supabase.from("profiles").select("display_name,onboarding_completed_at").eq("id",user.id).single(),
-    supabase.from("user_settings").select("language,timezone,salary_day").eq("user_id",user.id).single(),
+export const loadFinance=cache(async function loadFinance() {
+  const {supabase}=await requireUser();
+  const [{profile,settings},result]=await Promise.all([
+    getAccountBasics(),
     supabase.rpc("planning_snapshot"),
   ]);
-  if(profile.error||settings.error)throw new Error("Account could not be loaded");
-  if(!profile.data.onboarding_completed_at)redirect("/onboarding");
   let snapshot:PlanningSnapshot,planningRequired=false;
   if(result.error){
     if(result.error.code!=="PGRST202")throw new Error("Financial data unavailable");
@@ -33,7 +31,7 @@ export async function loadFinance() {
     if(legacy.error){if(legacy.error.code==='PGRST202')return {migrationRequired:true as const};throw new Error('Financial data unavailable');}
     snapshot={...snapshotSchema.parse(legacy.data),plans:[],funds:[],occurrences:[],reads:[]};planningRequired=true;
   }else snapshot=planningSchema.parse(result.data);
-  const today=localDate(new Date(),settings.data.timezone);
-  const planning=planningSummary(snapshot,today,settings.data.salary_day);
-  return {migrationRequired:false as const,planningRequired,snapshot,planning,summary:planning.summary,today,language:settings.data.language as "en"|"my",name:profile.data.display_name};
-}
+  const today=localDate(new Date(),settings.timezone);
+  const planning=planningSummary(snapshot,today,settings.salary_day);
+  return {migrationRequired:false as const,planningRequired,snapshot,planning,summary:planning.summary,today,language:settings.language as "en"|"my",name:profile.display_name};
+});

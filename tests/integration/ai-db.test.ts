@@ -3,6 +3,8 @@ import {PGlite} from '@electric-sql/pglite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {beforeAll,beforeEach,afterEach,afterAll,it,expect,describe} from 'vitest';
+import {planningSummary,type PlanningSnapshot} from '@/lib/finance/planning';
+import {commandRevision} from '@/lib/ai/commands';
 const db=new PGlite(),A='10000000-0000-4000-8000-000000000001',B='10000000-0000-4000-8000-000000000002';
 let cash:string,foreign:string,category:string;
 async function user(id:string){await db.exec('set local role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,true)",[id]);}
@@ -46,4 +48,74 @@ describe('AI real SQL privacy, quotas, ownership and atomic confirmation',()=>{
  it('expired drafts cannot create records',async()=>{const id=await draft();await db.exec('reset role');await db.query("update public.ai_drafts set expires_at=now()-interval '1 second' where id=$1",[id]);await user(A);await expect(rpc('ai_confirm',[id,true,[entry()],randomUUID()])).rejects.toThrow(/DRAFT_EXPIRED/);});
  it('duplicate records are rejected in SQL, not only browser validation',async()=>{const id=await draft();await expect(rpc('ai_confirm',[id,true,[entry(),entry()],randomUUID()])).rejects.toThrow(/AI_DUPLICATE_PROPOSAL/);});
  it('confirmed AI output is scrubbed from transient drafts and records retain provenance',async()=>{const id=await draft();await rpc('ai_confirm',[id,true,[entry()],randomUUID()]);expect((await db.query<{payload:object}>('select payload from public.ai_drafts')).rows[0].payload).toEqual({});expect((await db.query<{source:string}>('select source from public.transactions')).rows[0].source).toBe('ai');});
+ async function commandDraft(actions:object[]){
+  const request=await begin('command');await db.exec('reset role');const revision=await rpc('ai_command_revision');await user(A);
+  return rpc<string>('ai_request_finish',[request,'success',{kind:'command',actions,revision,summaries:[],assumptions:[]},'',null]);
+ }
+ const savingAction=()=>({operation:'saving.deposit',payload:{wallet_id:cash,destination_wallet_id:null,amount:'60000',occurred_on:'2026-01-01',name:'Savings'}});
+ it('advertises command capability only with migration 006',async()=>expect(await rpc('ai_state')).toMatchObject({command_version:1}));
+ it('savings confirmation atomically creates a zero-opening savings wallet and one transfer',async()=>{
+  const actions=[savingAction()],id=await commandDraft(actions),key=randomUUID();
+  expect((await db.query('select * from public.transactions')).rows).toHaveLength(0);
+  await rpc('ai_confirm',[id,true,actions,key]);await rpc('ai_confirm',[id,true,actions,key]);
+  const wallets=(await db.query<{name:string;opening_balance:number}>('select name,opening_balance from public.wallets')).rows;
+  expect(wallets).toHaveLength(2);expect(wallets.find(w=>w.name==='Savings')?.opening_balance).toBe(0);
+  const transactions=(await db.query<{kind:string;amount:number;source:string}>('select kind,amount,source from public.transactions')).rows;expect(transactions).toEqual([expect.objectContaining({kind:'transfer',amount:60000,source:'ai'})]);
+  expect(planningSummary(await rpc<PlanningSnapshot>('planning_snapshot'),'2026-11-29').summary).toMatchObject({total:'100000',income:'0',expense:'0',protected:'60000',spendable:'40000'});
+ });
+ it('cannot confirm without exact actions shown in the stored command proposal',async()=>{
+  const actions=[savingAction()],id=await commandDraft(actions);await expect(rpc('ai_confirm',[id,true,[{...actions[0],payload:{...actions[0].payload,amount:'1'}}],randomUUID()])).rejects.toThrow(/INVALID_INPUT/);
+ });
+ it('command drafts require explicit confirmation even for deletes',async()=>{const actions=[savingAction()],id=await commandDraft(actions);await expect(rpc('ai_confirm',[id,false,actions,randomUUID()])).rejects.toThrow(/CONFIRMATION_REQUIRED/);});
+ it('command revision rejects any financial change made while a proposal was pending',async()=>{
+  const actions=[savingAction()],id=await commandDraft(actions);await rpc('finance_mutate',['entry.save',entry(),randomUUID()]);await expect(rpc('ai_confirm',[id,true,actions,randomUUID()])).rejects.toThrow(/STALE_VERSION/);
+ });
+ it('oversized savings cannot create either a wallet or a partial transfer',async()=>{
+  const a=savingAction();a.payload.amount='200000';const id=await commandDraft([a]);await db.exec('savepoint attempt');await expect(rpc('ai_confirm',[id,true,[a],randomUUID()])).rejects.toThrow(/INSUFFICIENT_FUNDS/);await db.exec('rollback to savepoint attempt');
+  expect((await db.query('select * from public.wallets')).rows).toHaveLength(1);expect((await db.query('select * from public.transactions')).rows).toHaveLength(0);
+ });
+ it('a failed later action rolls the saving wallet and transfer back together',async()=>{
+  const actions=[savingAction(),{operation:'entry.save',payload:entry({wallet_id:foreign})}],id=await commandDraft(actions);await db.exec('savepoint attempt');await expect(rpc('ai_confirm',[id,true,actions,randomUUID()])).rejects.toThrow(/INVALID_WALLET/);await db.exec('rollback to savepoint attempt');
+  expect((await db.query('select * from public.wallets')).rows).toHaveLength(1);expect((await db.query('select * from public.transactions')).rows).toHaveLength(0);expect((await db.query<{applied:boolean}>('select applied from public.ai_drafts where id=$1',[id])).rows[0].applied).toBe(false);
+ });
+ it('a confirmed delete reverses a saved transfer rather than creating an expense',async()=>{
+  const save=[savingAction()],id=await commandDraft(save);await rpc('ai_confirm',[id,true,save,randomUUID()]);
+  const tx=(await db.query<{id:string;version:number}>('select id,version from public.transactions')).rows[0],remove=[{operation:'entry.delete',payload:tx}],removeId=await commandDraft(remove);
+  await rpc('ai_confirm',[removeId,true,remove,randomUUID()]);expect((await rpc<{transactions:unknown[]}>('finance_snapshot')).transactions).toHaveLength(0);
+  expect((await db.query('select * from public.wallets')).rows).toHaveLength(2);
+ });
+ it('discarding a draft is idempotent and prevents later confirmation, without ledger writes',async()=>{
+  const actions=[savingAction()],id=await commandDraft(actions);await rpc('ai_discard_draft',[id]);await rpc('ai_discard_draft',[id]);await expect(rpc('ai_confirm',[id,true,actions,randomUUID()])).rejects.toThrow(/DRAFT_DISCARDED/);
+ });
+ it('an applied draft cannot be falsely reported as discarded',async()=>{
+  const actions=[savingAction()],id=await commandDraft(actions);await rpc('ai_confirm',[id,true,actions,randomUUID()]);await expect(rpc('ai_discard_draft',[id])).rejects.toThrow(/ALREADY_APPLIED/);
+ });
+ it('another owner cannot confirm or discard a command proposal',async()=>{
+  const actions=[savingAction()],id=await commandDraft(actions);await user(B);await expect(rpc('ai_discard_draft',[id])).rejects.toThrow(/NOT_FOUND/);
+ });
+ it('another owner cannot confirm a command proposal through the legacy fallback',async()=>{
+  const actions=[savingAction()],id=await commandDraft(actions);await user(B);await expect(rpc('ai_confirm',[id,true,actions,randomUUID()])).rejects.toThrow(/NOT_FOUND/);
+ });
+ it('snapshot revisions agree between TypeScript and PostgreSQL',async()=>{
+  await rpc('finance_mutate',['entry.save',entry(),randomUUID()]);const expected=commandRevision(await rpc<PlanningSnapshot>('planning_snapshot'));
+  await db.exec('reset role');expect(await rpc('ai_command_revision')).toEqual(expected);
+ });
+ it('a command cannot finish against a snapshot that changed during inference',async()=>{
+  const request=await begin('command');await db.exec('reset role');const revision=await rpc('ai_command_revision');await user(A);
+  await rpc('finance_mutate',['entry.save',entry(),randomUUID()]);await expect(rpc('ai_request_finish',[request,'success',{actions:[savingAction()],revision},'',null])).rejects.toThrow(/STALE_VERSION/);
+ });
+ it('commands do not need summary disclosure consent',async()=>{await rpc('ai_settings_save',[{...prefs,share_summary:false}]);await begin('command');expect(await rpc('ai_state')).toMatchObject({used:1});});
+ it('the command boundary rejects another owner savings destination',async()=>{
+  const action={operation:'saving.deposit',payload:{...savingAction().payload,destination_wallet_id:foreign}},id=await commandDraft([action]);await expect(rpc('ai_confirm',[id,true,[action],randomUUID()])).rejects.toThrow(/INVALID_WALLET/);
+ });
+ it('separate confirmed deposits reuse a savings wallet without duplicate opening money',async()=>{
+  const first=[savingAction()],id=await commandDraft(first);await rpc('ai_confirm',[id,true,first,randomUUID()]);
+  const destination=(await db.query<{id:string}>("select id from public.wallets where type='savings'")).rows[0].id;
+  const second=[{operation:'saving.deposit',payload:{...savingAction().payload,amount:'20000',destination_wallet_id:destination}}],next=await commandDraft(second);await rpc('ai_confirm',[next,true,second,randomUUID()]);
+  expect((await db.query('select * from public.wallets')).rows).toHaveLength(2);
+  expect(planningSummary(await rpc<PlanningSnapshot>('planning_snapshot'),'2026-11-29').summary).toMatchObject({total:'100000',expense:'0',protected:'80000',spendable:'20000'});
+ });
+ it('private legacy wrappers and revision helpers cannot bypass the command boundary',async()=>{
+  await expect(rpc('ai_state_before_commands')).rejects.toThrow(/permission denied/);
+ });
 });

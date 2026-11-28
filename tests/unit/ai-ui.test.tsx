@@ -48,3 +48,30 @@ it('explains a provider rate limit distinctly without retrying the question auto
  fireEvent.click(screen.getByRole('button',{name:'How much can I spend?'}));fireEvent.click(screen.getByRole('button',{name:'Ask AI'}));
  const alert=await screen.findByRole('alert');expect(alert).toHaveTextContent('provider is rate-limited');expect(alert).toHaveTextContent('Manual records and local app help still work');expect(fetch).toHaveBeenCalledTimes(1);
 });
+const commandState={...state,command_version:1};
+it('without migration capability old extraction still works while commands explain setup and block dispatch',()=>{
+ const fetch=vi.fn();vi.stubGlobal('fetch',fetch);show();expect(screen.getByRole('button',{name:'Extract records'})).toHaveAttribute('aria-pressed','true');
+ fireEvent.click(screen.getByRole('button',{name:'Control with AI'}));fireEvent.change(screen.getByLabelText('Question / transaction text'),{target:{value:'food 5000'}});
+ expect(screen.getByText('Apply database migration 006 once to enable app commands. Existing features still work.')).toBeVisible();expect(screen.getByRole('button',{name:'Ask AI'})).toBeDisabled();expect(fetch).not.toHaveBeenCalled();
+});
+const commandResult={kind:'command',id,actions:[{operation:'saving.deposit',payload:{wallet_id:id,destination_wallet_id:null,amount:'60000',occurred_on:'2026-11-27',name:'Savings'}}],summaries:['Cash → Savings (new wallet) · 60,000 MMK. Not an expense.'],assumptions:['Using default wallet Cash.','No date specified: using 2026-11-27.'],question:'',usage:commandState};
+it('command mode discloses defaults and previews savings without auto-saving',async()=>{
+ const fetch=vi.fn().mockResolvedValue(response(commandResult));vi.stubGlobal('fetch',fetch);show(commandState);
+ expect(screen.getByRole('button',{name:'Control with AI'})).toHaveAttribute('aria-pressed','true');
+ fireEvent.change(screen.getByLabelText('Question / transaction text'),{target:{value:'save 60000'}});fireEvent.click(screen.getByRole('button',{name:'Ask AI'}));
+ await screen.findByRole('heading',{name:'Review proposed changes'});expect(fetch).toHaveBeenCalledTimes(1);expect(JSON.parse(fetch.mock.calls[0][1].body).payload).toMatchObject({task:'command',preferred_wallet:id});
+ expect(screen.getByText('Using default wallet Cash.')).toBeVisible();expect(screen.getByText(/Not an expense/)).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Confirm changes'}));await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(2));expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({action:'confirm',payload:{kind:'command',confirmed:true,actions:commandResult.actions}});
+});
+it('typing cancel invalidates an unconfirmed command rather than calling the model or saving finances',async()=>{
+ const fetch=vi.fn().mockResolvedValueOnce(response(commandResult)).mockResolvedValueOnce(response({ok:true}));vi.stubGlobal('fetch',fetch);show(commandState);
+ fireEvent.change(screen.getByLabelText('Question / transaction text'),{target:{value:'save 60000'}});fireEvent.click(screen.getByRole('button',{name:'Ask AI'}));await screen.findByRole('heading',{name:'Review proposed changes'});
+ fireEvent.change(screen.getByLabelText('Question / transaction text'),{target:{value:'cancel'}});fireEvent.click(screen.getByRole('button',{name:'Ask AI'}));await screen.findByText('Unconfirmed changes discarded; no records changed.');
+ expect(fetch).toHaveBeenCalledTimes(2);expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({action:'discard',payload:{draft_id:id}});expect(screen.queryByRole('button',{name:'Confirm changes'})).not.toBeInTheDocument();
+});
+it('uncertain command confirmation freezes discard/edit and retries the exact same command receipt',async()=>{
+ const fetch=vi.fn().mockResolvedValueOnce(response(commandResult)).mockRejectedValueOnce(new TypeError('Network')).mockResolvedValueOnce(response({ok:true}));vi.stubGlobal('fetch',fetch);show(commandState);
+ fireEvent.change(screen.getByLabelText('Question / transaction text'),{target:{value:'save 60000'}});fireEvent.click(screen.getByRole('button',{name:'Ask AI'}));await screen.findByRole('heading',{name:'Review proposed changes'});fireEvent.click(screen.getByRole('button',{name:'Confirm changes'}));
+ await screen.findByRole('button',{name:'Retry identical request'});expect(screen.getByRole('button',{name:'Discard changes'})).toBeDisabled();expect(screen.getByLabelText('Default wallet')).toBeDisabled();
+ fireEvent.click(screen.getByRole('button',{name:'Retry identical request'}));await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(3));expect(fetch.mock.calls[2][1].body).toBe(fetch.mock.calls[1][1].body);
+});

@@ -2,6 +2,8 @@
 
 Trust boundaries are browser, Next.js server, Supabase, and consented AI provider. Server identity—not client `user_id`—authorizes every operation. RLS is defense in depth. Inputs and AI output use strict schemas; errors are sanitized; mutations use idempotency and CSRF-aware same-site sessions.
 
+2026-11-29 navigation optimization: Proxy uses SDK `getClaims` for signature verification/token refresh, while protected pages and mutation handlers retain server `getUser` checks. No unsigned session object or user-supplied identity header authorizes a request. Asymmetric keys can verify locally/cached JWKS; legacy symmetric keys may still use an Auth request. Cookie propagation/private no-store/fresh CSP remain unchanged and regression-tested. See [official Supabase SSR guidance](https://supabase.com/docs/guides/auth/server-side/creating-a-client?framework=nextjs). Shared account/finance loader memoization is React request/render-only, not a cross-user cache. Persistent chrome stores display language/name only in mounted memory, never private balances/tokens/browser storage; every protected page independently awaits authorized data. No service-worker private cache or offline write queue was added.
+
 Secrets remain server-only and `.env.local` is ignored. Service-role and AI keys never use `NEXT_PUBLIC_`. The anonymous/publishable Supabase key is public by design; RLS and grants enforce ownership. No privileged key is required by Phase 2.
 
 ## Phase 2 controls
@@ -34,6 +36,8 @@ The same identity-derived owner lock and request receipts protect plans, funding
 Planning forms validate strictly, escape user data, show confirmation for ledger-generating actions, and freeze ambiguous submissions until an identical-key retry or reload. Missing migration setup never reports success or substitutes demo financial data. The actual snapshot and UI require server authentication. Local tests emulate Supabase identities; true hosted cross-user/concurrent-session tests remain a release requirement.
 
 ## Phase 5 AI controls
+
+Command extension (migration 006): label-only parsing produces allowlisted immutable actions, never database tools. Today/default-wallet inference is disclosed before explicit confirmation. Full owned financial ID/version/occurrence revisions are checked after inference and before commit. Command confirmation binds the exact stored actions, performs all changes under the existing owner lock/transaction and persists an exact retry receipt. Owned draft discard scrubs and invalidates only unconfirmed changes. Internal `*_before_commands` compatibility wrappers and revision helpers have no public/anonymous/authenticated execution grant. New public wrappers remain authenticated-only with session-derived identity/empty search paths; RLS stays unchanged. Existing financial validation rejects forged ownership and history deletion. Security/account settings and account deletion are not AI operations.
 
 Fixed HTTPS provider endpoints, server-only keys, operator-confirmed free-tier configuration, strict JSON contracts, ten-second attempt timeouts and capped response sizes prevent arbitrary endpoint/tool/SQL execution. Real finance calls to Gemini are policy-blocked under its current unpaid personal-data restrictions; no consent flag overrides that block. Groq requires its own eligibility/region/free-quota/data-control review. No paid tier, Ollama or billing action is used.
 

@@ -8,6 +8,7 @@ import {contextFor,factsFor,instruction,outputJsonSchema,resolveExtraction,resol
 import {privacyText} from '@/lib/ai/privacy';
 import {assertMmkExtraction} from '@/lib/ai/currency';
 import {appHelp} from '@/lib/ai/app-help';
+import {resolveCommands,commandRevision} from '@/lib/ai/commands';
 import type {PlanningSnapshot,planningSummary} from '@/lib/finance/planning';
 export const emptyPreferences={allow_gemini:false,allow_groq:false,share_summary:false,save_history:false};
 export function limits(){const parse=(value:string|undefined,fallback:number)=>value&&/^\d+$/.test(value)?Math.max(1,Math.min(fallback,Number(value))):fallback;return {user:parse(process.env.AI_DAILY_USER_LIMIT,20),global:parse(process.env.AI_DAILY_GLOBAL_LIMIT,100)};}
@@ -23,12 +24,13 @@ export async function runAI(db:SupabaseClient,input:z.infer<typeof requestSchema
  // Known product instructions do not need private summaries or cloud inference.
  const help=input.task==='chat'?appHelp(text,input.language):null;
  if(help)return {kind:'chat',answer:help,id:input.conversation,provider:'local',source:'app-guide',usage:state};
- if(input.task==='extract')assertMmkExtraction(text);
+ if(input.task==='command'&&state.command_version!==1)throw new Error('AI_COMMAND_MIGRATION_REQUIRED');
+ if(input.task==='extract'||input.task==='command')assertMmkExtraction(text);
  const primary:ProviderName=process.env.AI_PROVIDER==='gemini'?'gemini':'groq';
  if(!financialProviderAllowed(primary))throw new Error('AI_PROVIDER_POLICY_BLOCKED');
  const permitted=(name:ProviderName)=>name==='gemini'?state.preferences.allow_gemini:state.preferences.allow_groq;
  if(!permitted(primary))throw new Error('CONSENT_REQUIRED');
- if(input.task!=='extract'&&!state.preferences.share_summary)throw new Error('SUMMARY_CONSENT_REQUIRED');
+ if(['chat','budget'].includes(input.task)&&!state.preferences.share_summary)throw new Error('SUMMARY_CONSENT_REQUIRED');
  const provider=createProvider(primary);if(!provider)throw new Error('AI_NOT_CONFIGURED');
  const fallbackName=process.env.AI_FALLBACK_PROVIDER;
  const fallback=(fallbackName==='gemini'||fallbackName==='groq')&&fallbackName!==primary&&financialProviderAllowed(fallbackName)&&permitted(fallbackName)?createProvider(fallbackName):null;
@@ -42,13 +44,16 @@ export async function runAI(db:SupabaseClient,input:z.infer<typeof requestSchema
   try{
    const raw=await current.generate(instruction(input.task,input.language),payload,outputJsonSchema(input.task));
    let result:object,stored:object;
-   if(input.task==='extract'){
+   if(input.task==='command'){
+    const draft=resolveCommands(raw,snapshot,today,text,input.language,input.preferred_wallet,input.selected_record);
+    result={kind:'command',...draft};stored={...result,revision:commandRevision(snapshot)};
+   }else if(input.task==='extract'){
     const draft=resolveExtraction(raw,snapshot,today,text);draft.items.forEach(i=>privacyText(i.description));result={kind:'extract',...draft};stored=result;
    }else if(input.task==='budget'){
     const draft=resolveBudgets(raw,snapshot);draft.reasons.forEach(privacyText);result={kind:'budget',...draft};stored=result;
    }else{const answer=renderChat(raw,factsFor(snapshot,planning),input.language);result={kind:'chat',answer};stored={answer};}
    const complete=await db.rpc('ai_request_finish',{request_id:requestId,outcome:'success',result:stored,prompt_text:input.task==='chat'?text:'',conversation:input.conversation});
-   if(complete.error)throw new Error('AI_SAVE_FAILED');
+   if(complete.error)throw new Error(complete.error.message?.includes('STALE_VERSION')?'STALE_VERSION':'AI_SAVE_FAILED');
    const usage=await aiState(db).catch(()=>null);
    return {...result,id:complete.data,provider:current.name,usage};
   }catch(error){
@@ -57,7 +62,7 @@ export async function runAI(db:SupabaseClient,input:z.infer<typeof requestSchema
    // consume another app slot or send the same private request to a fallback.
    if(error instanceof ProviderError&&error.status===429)throw new Error('AI_PROVIDER_RATE_LIMITED');
    if(attempt===0&&error instanceof ProviderError&&error.transient){current=fallback??provider;await new Promise(resolve=>setTimeout(resolve,250));continue;}
-   if(error instanceof Error&&['AI_CLARIFICATION_REQUIRED','AI_DUPLICATE_PROPOSAL'].includes(error.message))throw error;
+   if(error instanceof Error&&['AI_CLARIFICATION_REQUIRED','AI_DUPLICATE_PROPOSAL','STALE_VERSION'].includes(error.message))throw error;
    throw new Error(error instanceof ProviderError?'AI_PROVIDER_UNAVAILABLE':'AI_INVALID_RESPONSE');
   }
  }

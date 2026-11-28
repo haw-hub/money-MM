@@ -22,7 +22,10 @@ export async function proxy(request: NextRequest) {
         },
       },
     });
-    await supabase.auth.getUser();
+    // Refresh/verify tokens here; protected pages and mutation handlers still
+    // call getUser for current server-verified identity/revocation. Asymmetric
+    // JWTs can use local signature verification instead of a second user fetch.
+    await supabase.auth.getClaims();
   }
   response.headers.set("Cache-Control", "private, no-store, max-age=0");
   response.headers.set("Referrer-Policy", "same-origin");

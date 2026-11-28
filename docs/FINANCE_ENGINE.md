@@ -9,6 +9,10 @@ All authoritative calculations in `src/lib/finance/engine.ts` use exact BigInt a
 - Spendable = included total minus positive dedicated savings-wallet balances and unique active liquid-wallet earmarks. Negative savings balances remain debts. One funding ID shared by goal/reservation/bill is deducted once; conflicting duplicates fail. Allocations in a dedicated savings wallet are not deducted again. Phase 4 persists these shared pots; earmarks are not new assets.
 - Net monthly expense includes refunds in the refund's recorded month; a prior-month refund can make current expenses negative. Refunds never increase income. Categories and weekly totals use this same classification.
 
+## AI savings commands (migration 006)
+
+An AI savings deposit uses existing wallet/transfer primitives, not an expense or editable balance. An included active non-savings source must have sufficient current balance; the resolver additionally checks current spendable funds. Reuse one included active savings wallet, or create one with opening balance **zero** and transfer once atomically. For 100000 assets and a 60000 deposit: total stays 100000, protected becomes 60000, spendable becomes 40000, income/expenses remain zero (isolated fixture). A second 20000 deposit into the same wallet yields protected 80000/spendable 20000, not duplicate opening funds or assets. Dedicated savings protection is still deduplicated by the existing engine. Releasing is an inverse transfer; soft-deleting the transfer reverses balances but does not delete the wallet. User-facing previews and explicit confirmation remain mandatory. Pending changes use full financial revision checks and persistent receipts; historical engine semantics are unchanged.
+
 ## Dates and daily planning
 
 `occurred_on` is an explicit local business date. The default/current date uses the user's IANA timezone via `localDate(now, timezone)`. Historical entered dates remain stable when preferences change. Future actual transactions and dates before 1900 are rejected. Expected salary is never added to received income.

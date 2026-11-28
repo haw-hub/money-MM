@@ -1,1 +1,2 @@
-export default function Loading() { return <main className="account-home" aria-busy="true"><p>အကောင့်ကို ဖွင့်နေပါသည်…</p><div className="account-skeleton"/><div className="account-skeleton"/></main>; }
+import {RouteSkeleton} from '@/components/navigation/app-shell';
+export default function Loading(){return <RouteSkeleton/>;}

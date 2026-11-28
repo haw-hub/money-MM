@@ -7,7 +7,7 @@ export const appGuide = {
   'Planning (/app/planning): set monthly budgets, earmark funds, create savings goals, bills and recurring rules. Plans/expected salary are not actual transactions. Recurring records and bill payments require confirmation; there is no automatic bank payment.',
   'Dashboard (/app): review current balances, protected funds, spendable money and daily allowance, derived from your saved records.',
   'Reports (/app/reports) and Calendar (/app/calendar): filter recorded activity, inspect charts/dates and export CSV. Calendar plans are not actual spending.',
-  'AI (/app/ai): choose Extract records for a transaction preview, Financial chat for questions, or Budget proposal for an editable plan. Review and explicitly confirm proposals before saving. Receipt scanning reads images locally after consent; review text before sending it to AI.',
+  'AI (/app/ai): when enabled, Control with AI proposes transactions, savings transfers, edits/deletes, wallet changes and planning actions. Missing dates use today and missing wallets use the displayed default. Savings reduce spendable funds without being expenses. A setup notice means migration 006 is needed. Financial chat only answers questions; it cannot execute commands itself. Legacy Extract records and Budget proposal remain available. Review and explicitly confirm before any bookkeeping change. Receipt scanning reads images locally after consent; review text before sending it to AI.',
   'Settings (/app/settings): language, theme, profile and financial planning preferences. PWA installation is supported, but offline mode cannot edit/sync private records.',
  ],
 };

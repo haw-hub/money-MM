@@ -17,7 +17,7 @@ export function appHelp(text:string,language:'my'|'en'){
 • ကြိုတင်စီစဉ်မှု (/app/planning) — လစဉ်အသုံးစရိတ်လျာထားချက်၊ ငွေစုရည်မှန်းချက်နဲ့ ပေးချေရမယ့်ငွေတွေ သတ်မှတ်နိုင်ပါတယ်။ သတ်မှတ်ရုံနဲ့ ငွေသုံးပြီးသား မဖြစ်ပါဘူး။
 • ပင်မစာမျက်နှာ (/app) — လက်ကျန်၊ သီးသန့်ဖယ်ထားငွေ၊ လွတ်လပ်စွာသုံးနိုင်ငွေနဲ့ ဒီနေ့ ထပ်သုံးနိုင်သေးတဲ့ငွေကို ကြည့်ပါ။ မရသေးတဲ့ ခန့်မှန်းဝင်ငွေကို သုံးနိုင်ငွေထဲ ထည့်မတွက်ပါဘူး။
 • အစီရင်ခံစာ (/app/reports) နဲ့ ပြက္ခဒိန် (/app/calendar) — ရက်အလိုက် စာရင်းပြန်ကြည့်နိုင်ပါတယ်။ အစီရင်ခံစာကနေ CSV ထုတ်နိုင်ပါတယ်။
-• AI (/app/ai) — စာနဲ့ငွေစာရင်းထည့်ချင်ရင် “စာရေးပြီး စာရင်းထည့်ရန်”၊ မေးခွန်းမေးချင်ရင် “ငွေကြေးဆွေးနွေးရန်” ကို ရွေးပါ။ အသုံးစရိတ်ခွဲဝေခိုင်းလည်း ရပါတယ်။ AI ထုတ်ပေးတဲ့ မူကြမ်းကို ပြန်စစ်ပြီး အတည်ပြုသိမ်းမှသာ ငွေစာရင်းထဲ ဝင်ပါမယ်။ ပြေစာပုံက စာဖတ်တာကိုလည်း သီးခြားခွင့်ပြုမှ လုပ်ပါမယ်။
+• AI (/app/ai) — “AI ကို လုပ်ခိုင်းရန်” ဖွင့်ထားရင် ပမာဏရေးပြီး စားသောက်စရိတ် မှတ်ခိုင်းတာ၊ စုငွေဖယ်ခိုင်းတာတွေ လုပ်နိုင်ပါတယ်။ ရက်မပြောရင် ဒီနေ့၊ ပိုက်ဆံအိတ်မပြောရင် ရွေးထားတဲ့ အဓိကပိုက်ဆံအိတ်ကို သုံးပါမယ်။ ပြင်တာ၊ ဖျက်တာကိုလည်း လုပ်ခိုင်းနိုင်ပြီး မူကြမ်းကို အတည်ပြုသိမ်းမှသာ စာရင်းပြောင်းပါမယ်။ စုငွေဖယ်တာကို အသုံးစရိတ်မတွက်ပါဘူး။ ဒီလုပ်ဆောင်ချက်မှာ migration လိုတယ်လို့ ပြရင် အရင်ထည့်ပေးဖို့ လိုပါတယ်။ မေးခွန်းမေးချင်ရင် “ငွေကြေးဆွေးနွေးရန်” ကို ရွေးပါ။ ပြေစာဖတ်တာက သီးခြားခွင့်ပြုမှ လုပ်ပါမယ်။
 
 စသုံးဖို့ ပိုက်ဆံအိတ်နဲ့ စတင်လက်ကျန်ကို စစ်ပြီး ဒီနေ့ရတဲ့ငွေ၊ သုံးတဲ့ငွေကို မှတ်လိုက်ပါ။ နောက်မှ လျာထားချက်နဲ့ ငွေစုရည်မှန်းချက်တွေ သတ်မှတ်နိုင်ပါတယ်။`:
  `Money MM records and plans your personal finances in MMK. It does not connect to your bank, send money or pay bills.
@@ -27,7 +27,7 @@ export function appHelp(text:string,language:'my'|'en'){
 • Planning (/app/planning): set monthly budgets, savings goals, bills and recurring rules. A plan is not a completed transaction.
 • Dashboard (/app): review balances, protected funds, spendable money and today’s remaining allowance. Expected income is not added to spendable funds.
 • Reports (/app/reports) and Calendar (/app/calendar): review dated activity and plans. Export CSV from Reports.
-• AI (/app/ai): choose Extract records, Financial chat or Budget proposal. Review the editable preview and explicitly confirm before any financial record is saved. Receipt scanning needs separate consent.
+• AI (/app/ai): when Control with AI is enabled, say “food 5000” or “save 100000 MMK”, or request edits/deletes. Missing dates use today and missing wallets use the displayed default. Savings are transfers, not expenses. Review and explicitly confirm each proposal; discard to cancel unsaved changes. A migration notice means app commands need setup first. Financial chat answers questions; legacy Extract records and Budget proposal remain available. Receipt scanning needs separate consent.
 
 Start by checking your wallets/opening funds, then record today’s actual income and spending. Add budgets and goals when ready.`;
 }

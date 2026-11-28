@@ -2,6 +2,12 @@
 
 Money MM is a modular Next.js monolith: App Router presentation → authenticated Route Handlers/application services → pure finance domain → user-scoped Supabase clients → PostgreSQL with RLS. AI routes call provider adapters with minimal verified summaries and validate structured output before returning a confirmation preview. Providers never receive database credentials or write records.
 
+## Persistent account shell and navigation (2026-11-29)
+
+`/app/layout.tsx` verifies the account then mounts one client AppShell outside child page/loading/error boundaries. Desktop eight-link sidebar and mobile four core links plus a native More dialog persist across transitions, including Planning/AI. Optional language/name metadata streams separately from full financial snapshots. Route-specific skeletons replace repeated account-opening screens, and built-in Link partial prefetch/pending feedback is retained without eager full-data prefetches. Every protected page still awaits its authorized loader; chrome is not authorization.
+
+Request-scoped React memoization shares profile/settings and finance reads within one server render only. Settings no longer queries unused wallets; AI state loads concurrently with finance after Auth; Home chart code is dynamically imported rather than eagerly included in Records/Wallets. Proxy refreshes/verifies via SDK getClaims while page/API getUser remains. Private responses remain dynamic/no-store, with no cross-request financial cache or offline private-data persistence. Hosted cold-start/network latency and full-history scaling are not eliminated or benchmarked by these local changes.
+
 ## Boundaries
 
 - `components/`: presentation only.

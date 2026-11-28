@@ -27,3 +27,23 @@ it('recent chat excerpts need an explicit opt-in and cannot introduce a system r
  expect((await POST(request({action:'generate',payload:{...payload,share_recent:true}}))).status).toBe(200);
  expect(mocks.run).toHaveBeenCalledWith(mocks.db,expect.objectContaining({share_recent:true,recent_messages:[{role:'user',content:'Earlier question'}]}),expect.anything(),expect.anything(),'2026-11-27');
 });
+const actions=[{operation:'saving.deposit',payload:{wallet_id:id,destination_wallet_id:null,amount:'100000',occurred_on:'2026-11-29',name:'Savings'}}];
+it('command confirmation sends exact allowlisted actions without provider contact',async()=>{
+ expect((await POST(request({action:'confirm',payload:{kind:'command',draft_id:id,confirmed:true,request_key:id,actions}}))).status).toBe(200);
+ expect(mocks.db.rpc).toHaveBeenCalledWith('ai_confirm',{draft_id:id,confirmed:true,payload:actions,request_key:id});expect(mocks.run).not.toHaveBeenCalled();
+});
+it('command confirmations reject missing consent, arbitrary tools and forged owner fields',async()=>{
+ for(const extra of [{confirmed:false},{actions:[{operation:'sql',payload:{query:'delete'}}]},{actions:[{...actions[0],payload:{...actions[0].payload,user_id:id}}]}])expect((await POST(request({action:'confirm',payload:{kind:'command',draft_id:id,confirmed:true,request_key:id,actions,...extra}}))).status).toBe(400);
+ expect(mocks.db.rpc).not.toHaveBeenCalled();
+});
+it('discard invalidates only the supplied owned draft through an authenticated RPC',async()=>{
+ expect((await POST(request({action:'discard',payload:{draft_id:id}}))).status).toBe(200);expect(mocks.db.rpc).toHaveBeenCalledWith('ai_discard_draft',{draft_id:id});expect(mocks.run).not.toHaveBeenCalled();
+});
+it('discard cannot bypass authentication or same-origin checks',async()=>{
+ expect((await POST(request({action:'discard',payload:{draft_id:id}},'https://evil.example')))).toHaveProperty('status',403);
+ mocks.db.auth.getUser.mockResolvedValue({data:{user:null},error:null});expect((await POST(request({action:'discard',payload:{draft_id:id}}))).status).toBe(401);expect(mocks.db.rpc).not.toHaveBeenCalled();
+});
+it('command stale-state and discarded errors survive the transport boundary',async()=>{
+ mocks.run.mockRejectedValue(new Error('STALE_VERSION'));expect((await POST(request({...generation,payload:{...generation.payload,task:'command'}}))).status).toBe(409);
+ mocks.db.rpc.mockResolvedValue({error:{message:'DRAFT_DISCARDED'}});expect(await (await POST(request({action:'confirm',payload:{kind:'command',draft_id:id,confirmed:true,request_key:id,actions}}))).json()).toEqual({error:'DRAFT_DISCARDED'});
+});

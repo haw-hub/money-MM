@@ -55,3 +55,45 @@ body{font-family:var(--font-manrope),var(--font-myanmar),sans-serif;letter-spaci
 .calendar-scroll-help{display:none}
 @media(max-width:767px){.calendar-scroll .calendar-grid{min-width:332px}.calendar-scroll .calendar-grid button{min-width:44px}.calendar-weekday{overflow-wrap:anywhere;line-height:1.7}}
 @media(max-width:400px){.calendar-scroll-help{display:block}}
+
+/* Persistent authenticated navigation: outside the route/loading boundary. */
+.account-app-shell{min-height:100dvh;--app-sidebar-width:240px}
+.app-sidebar{position:fixed;inset:0 auto 0 0;width:var(--app-sidebar-width);background:var(--surface);border-right:1px solid var(--border);padding:28px 18px;display:flex;flex-direction:column;z-index:30;overflow-y:auto}
+.app-sidebar nav,.app-menu-dialog nav{display:grid;gap:5px;margin-top:28px}
+.app-sidebar>.account-brand{min-height:44px}
+.app-sidebar nav a,.app-menu-dialog nav a{position:relative;display:flex;gap:12px;align-items:center;min-height:48px;padding:11px 14px;border-radius:13px;color:var(--muted);text-decoration:none;line-height:1.8;font-size:14px;overflow-wrap:anywhere}
+.app-sidebar nav a svg,.app-menu-dialog nav a svg{flex-shrink:0}
+.app-sidebar nav a.selected,.app-menu-dialog nav a.selected{background:var(--surface-2);color:var(--accent);font-weight:650}
+.app-user{display:flex;align-items:center;gap:12px;margin-top:auto;padding:18px 6px 0;border-top:1px solid var(--border);font-size:14px;overflow-wrap:anywhere}
+.app-page-content{margin-left:var(--app-sidebar-width);min-width:0;outline:none}
+.app-page-content .finance-shell{min-height:0}
+.app-page-content .finance-main{margin:0;max-width:1400px}
+.app-page-content :is(.planning-main,.ai-main,.reports-main){width:100%;max-width:1200px}
+.app-page-content .settings-page{max-width:850px;width:100%;margin:auto;padding:32px 24px 72px}
+.app-bottom-nav{display:none}
+.app-menu-dialog{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow-y:auto;border:1px solid var(--border);border-radius:22px;padding:20px;background:var(--surface);color:var(--text);box-shadow:var(--shadow);overscroll-behavior:contain}
+.app-menu-dialog::backdrop{background:#0d0e1488;backdrop-filter:blur(5px)}
+.app-menu-dialog h2{margin:0;font-size:19px;line-height:1.8}
+.app-menu-dialog nav{margin-top:18px}
+.app-skip-link{position:fixed;top:8px;left:8px;transform:translateY(-180%);z-index:100;background:var(--surface);color:var(--accent);padding:12px;border-radius:10px}
+.app-skip-link:focus{transform:none}
+.app-link-hint{position:absolute;right:6px;top:50%;width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:0;pointer-events:none}
+.app-link-hint.pending{animation:app-nav-pulse 1s .15s infinite}
+@keyframes app-nav-pulse{50%{opacity:.8}}
+.route-skeleton{padding:32px 24px;max-width:1200px;margin:auto;min-width:0}
+.route-skeleton h1{font-size:24px;line-height:1.8;margin:0 0 24px}
+.route-skeleton-hero,.route-skeleton-grid>div{border:1px solid var(--border);background:var(--surface-2);border-radius:20px}
+.route-skeleton-hero{height:220px}
+.route-skeleton-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.route-skeleton-grid>div{height:120px}
+@media(max-width:1000px){.account-app-shell{--app-sidebar-width:205px}.app-sidebar{padding:24px 14px}}
+@media(max-width:767px){
+ .app-sidebar{display:none}.app-page-content{margin-left:0;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+ .app-page-content :is(.finance-main,.planning-main,.ai-main,.reports-main,.settings-page){padding-bottom:24px}
+ .app-page-content .settings-page{padding:22px 16px 24px}
+ .app-bottom-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;inset:auto 0 0;z-index:35;border-top:1px solid var(--border);background:color-mix(in srgb,var(--surface) 96%,transparent);backdrop-filter:blur(15px);padding:6px 4px max(6px,env(safe-area-inset-bottom))}
+ .app-bottom-nav>a,.app-bottom-nav>button{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-width:0;min-height:58px;padding:4px 2px;font:inherit;font-size:10px;line-height:1.8;color:var(--muted);background:none;border:0;text-decoration:none;cursor:pointer}
+ .app-bottom-nav span{max-width:100%;overflow-wrap:anywhere}.app-bottom-nav .selected{color:var(--accent);font-weight:650}
+ .route-skeleton{padding:22px 16px}.route-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){.app-link-hint.pending{animation:none;opacity:.8}}

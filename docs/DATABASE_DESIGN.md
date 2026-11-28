@@ -49,6 +49,10 @@ All new tables have forced owner SELECT RLS; authenticated clients have no direc
 
 `ai_confirm` requires explicit confirmation, an owned/unexpired/unused draft and 1–20 validated items. It binds a persistent receipt to the exact edited batch, rejects duplicate JSON items, calls existing finance/planning services under the shared owner lock, and consumes the draft only after the whole batch succeeds. Transaction provenance adds `source=ai`. Applied proposal payloads are scrubbed; expired drafts are cleaned on later requests. Account deletion cascades personal AI data while preserving anonymous aggregate global-day counts.
 
+## Command extension (006; local pending hosted application)
+
+`202611290006_ai_commands.sql` extends the usage/draft task checks with `command` and adds an owned draft `discarded` flag. It adds authenticated `ai_discard_draft`, private `ai_command_revision`, and compatible state/finish/confirm wrappers; original implementations are private `*_before_commands` functions. `ai_state` advertises `command_version:1`. A command draft contains 1–5 exact actions plus sorted owner-only wallet/transaction/plan/fund versions and occurrence keys. Both finish and confirm compare the current revision. Confirmation requires exact immutable actions and a persistent `ai.command.confirm` receipt, then calls allowlisted existing mutations atomically. The special savings action creates a zero-opening destination only if needed and a single transfer; failed later actions roll back both. No new table, editable balance, service-role key or RLS relaxation is introduced. Apply once after 005, not by replaying setup; current hosted status is in PROJECT_STATUS.
+
 ## Phase 6: no schema change
 
 Reports/calendar read the existing owner-scoped snapshot and compute exact read models without persisting redundant balances, reports or scheduled financial rows. Receipt images/OCR text are ephemeral browser memory, never new storage/database rows. Reviewed text may later produce a normal Phase 5 draft only after a separately consented AI request, then a normal explicit confirmation. All five existing migrations remain sufficient; do not rerun them.

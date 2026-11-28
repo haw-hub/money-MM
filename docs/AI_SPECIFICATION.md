@@ -1,5 +1,19 @@
 # AI Specification
 
+## Conversational commands (2026-11-29, migration 006)
+
+The new `command` task complements, rather than weakens, legacy strict extraction. In **Control with AI**, missing dates mean the user's current business day; missing wallets mean the displayed included/nonarchived normal wallet (Cash preferred initially); food resolves to a unique owned canonical/default Burmese category. Exact amounts still come from normalized input. Ambiguous selectors, dates, category collisions or insufficient saving funds return a short question without a write. Explicit record-choice IDs are resolved only inside the owned snapshot. Model instructions include Burmese set-aside-versus-delete examples; they are not a guarantee of perfect interpretation.
+
+Twenty-five bounded interpreted intents cover actual entries (including refunds and signed adjustments), versioned edits/deletes, savings moves, wallet lifecycle and planning creation/edit/pause/resume/payment/rule runs. Model text is not a tool call: strict schemas and local ownership/version/amount/date/intent guards produce allowlisted existing finance/planning payloads. No security/account settings, account deletion, arbitrary SQL, external payments or autonomous scheduler is available. Goal targets are not funded automatically; ambiguous funding/schedules require the normal planning workflow. Recurring catch-up can create multiple due occurrences and the preview warns about that existing behavior.
+
+Commands share only the current submitted text plus sanitized wallet/category labels, date/timezone/currency; no transaction list, notes, balances, plan names or identity is sent. Summary consent is unnecessary for this label-only mode, but provider consent, sensitive-input guards, free-tier policy and per-attempt quotas remain required. Recent-chat transmission is chat-only; record disambiguation happens locally. Existing chat continues to answer questions, not execute commands.
+
+Every supported change is an immutable preview requiring explicit confirmation. Missing details are defaulted transparently in the preview, not silently written. Saving is an atomic zero-opening savings-wallet creation if needed plus one transfer, or a transfer into the existing unique savings wallet. It reduces spendable money without increasing expenses or reducing all-wallet assets. Releases reverse direction; deleting the original transfer reverses its balance effects. Plan cancellation pauses, preserving historical records.
+
+Migration `202611290006_ai_commands.sql` extends existing owner-only tables/functions without adding privileges to legacy internal wrappers. Command drafts bind exact approved actions and sorted financial IDs/versions/occurrences. Server finish and confirmation both reject changed revisions. Confirmation uses the same owner lock, existing validated mutations, one transaction and persistent exact body/key receipt; later failure rolls back every action. Applied payloads are scrubbed. `ai_discard_draft` invalidates and scrubs an owned unconfirmed draft and is idempotent; discarded drafts cannot later confirm. Network-uncertain UI retries the identical confirmation or reloads; it cannot discard a possibly committed write.
+
+Capability `ai_state().command_version=1` is advertised only after 006. Without it the old extraction mode remains the default and the command service rejects before contacting AI. This implementation is local pending reviewed migration/release; see PROJECT_STATUS for actual verification and hosted boundaries.
+
 ## Implemented Phase 5
 
 `/app/ai` is a protected bilingual workspace for extraction, financial chat, budget proposals, privacy choices, usage status and optional saved conversation review/deletion. `/api/ai` verifies the user, origin, strict action schema and body/rate limits. Core finance works independently. No Ollama, paid subscription, billing enablement, tools/SQL execution or external deployment is introduced.
