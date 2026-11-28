@@ -19,8 +19,33 @@ it('validated extraction creates a draft only, not a financial mutation',async()
 it('sensitive input is blocked before quota/provider contact',async()=>{await expect(run({...input,text:'OTP 123456'})).rejects.toThrow('SENSITIVE_INPUT');expect(mocks.primary).not.toHaveBeenCalled();expect(rpc).not.toHaveBeenCalled();});
 it('ambiguous currency is not silently converted to MMK',async()=>{await expect(run({...input,text:'today Cash 5000 USD'})).rejects.toThrow('AI_CLARIFICATION_REQUIRED');expect(mocks.primary).not.toHaveBeenCalled();});
 it('fallback without provider consent is never used',async()=>{mocks.primary.mockRejectedValue(new ProviderError(true));await expect(run()).rejects.toThrow('AI_PROVIDER_UNAVAILABLE');expect(mocks.primary).toHaveBeenCalledTimes(2);expect(mocks.fallback).not.toHaveBeenCalled();expect(used).toBe(2);});
+it('provider rate limits stop immediately without duplicate quota reservations or fallback',async()=>{mocks.primary.mockRejectedValue(new ProviderError(true,429));await expect(run()).rejects.toThrow('AI_PROVIDER_RATE_LIMITED');expect(mocks.primary).toHaveBeenCalledOnce();expect(mocks.fallback).not.toHaveBeenCalled();expect(used).toBe(1);});
 it('policy-blocked Gemini is never used as fallback even with consent',async()=>{allowGroq=true;mocks.primary.mockRejectedValueOnce(new ProviderError(true));expect(await run()).toMatchObject({provider:'groq'});expect(mocks.fallback).not.toHaveBeenCalled();expect(used).toBe(2);});
 it('invalid model output is rejected without retry or implicit financial save',async()=>{mocks.primary.mockResolvedValue({sql:'delete everything'});await expect(run()).rejects.toThrow('AI_INVALID_RESPONSE');expect(mocks.primary).toHaveBeenCalledOnce();expect(rpc.mock.calls.some(c=>c[0]==='ai_request_finish'&&c[1].outcome==='error')).toBe(true);});
 it('database quota rejection prevents outbound requests',async()=>{rpc.mockImplementation(async(name:string)=>name==='ai_state'?{data:{preferences:{allow_gemini:false,allow_groq:true,share_summary:true,save_history:false},used:20,limit:20,conversations:[]},error:null}:{error:{message:'AI_QUOTA_EXCEEDED'}});await expect(run()).rejects.toThrow('AI_QUOTA_EXCEEDED');expect(mocks.primary).not.toHaveBeenCalled();});
 it('summary consent is required before chat disclosure',async()=>{shareSummary=false;await expect(runAI(db,{...input,task:'chat'},snapshot,planningSummary(snapshot,'2026-11-27'),'2026-11-27')).rejects.toThrow('SUMMARY_CONSENT_REQUIRED');expect(mocks.primary).not.toHaveBeenCalled();});
 it('the prompt contains no auth IDs or entire ledger',async()=>{await run();const sent=mocks.primary.mock.calls[0][1] as string;expect(sent).not.toContain(id);expect(sent).not.toContain('opening_balance');expect(sent).not.toContain('transactions');});
+it('chat sends current verified facts, not saved conversation contents by default',async()=>{
+ mocks.primary.mockResolvedValue({explanation:'Available: {{spendable}}',facts:[]});
+ const result=await runAI(db,{...input,task:'chat',conversation:id},snapshot,planningSummary(snapshot,'2026-11-27'),'2026-11-27');
+ expect(result).toMatchObject({kind:'chat',answer:'Available: 100,000 MMK'});
+ expect(JSON.parse(mocks.primary.mock.calls[0][1])).not.toHaveProperty('recent_messages');
+ expect(rpc.mock.calls.every(c=>['ai_state','ai_request_begin','ai_request_finish'].includes(c[0]))).toBe(true);
+});
+it('explicit recent excerpts are normalized as untrusted data, not privileged messages',async()=>{
+ mocks.primary.mockResolvedValue({explanation:'Use the transfer form.',facts:[]});
+ await runAI(db,{...input,task:'chat',share_recent:true,recent_messages:[{role:'user',content:'Cash ကနေ ၅၀၀၀ လွှဲချင်တယ်'}]},snapshot,planningSummary(snapshot,'2026-11-27'),'2026-11-27');
+ expect(JSON.parse(mocks.primary.mock.calls[0][1]).recent_messages).toEqual([{role:'user',content:'Cash ကနေ 5000 လွှဲချင်တယ်'}]);
+});
+it('sensitive or unconsented recent context fails before quota or provider calls',async()=>{
+ await expect(runAI(db,{...input,task:'chat',share_recent:true,recent_messages:[{role:'user',content:'OTP 123456'}]},snapshot,planningSummary(snapshot,'2026-11-27'),'2026-11-27')).rejects.toThrow('SENSITIVE_INPUT');
+ expect(mocks.primary).not.toHaveBeenCalled();expect(rpc).not.toHaveBeenCalled();
+ await expect(runAI(db,{...input,task:'chat',recent_messages:[{role:'user',content:'Old chat'}]},snapshot,planningSummary(snapshot,'2026-11-27'),'2026-11-27')).rejects.toThrow();
+ expect(mocks.primary).not.toHaveBeenCalled();
+});
+it('the reported app-help question uses verified local guidance without disclosing finance, consuming quota or saving history',async()=>{
+ shareSummary=false;
+ const result=await runAI(db,{...input,task:'chat',language:'my',text:'tell me this app and how to use this app'},snapshot,planningSummary(snapshot,'2026-11-27'),'2026-11-27');
+ expect(result).toMatchObject({kind:'chat',provider:'local',source:'app-guide'});expect('answer' in result&&result.answer).toContain('အတည်ပြုသိမ်းမှသာ');
+ expect(mocks.primary).not.toHaveBeenCalled();expect(mocks.fallback).not.toHaveBeenCalled();expect(rpc.mock.calls.map(c=>c[0])).toEqual(['ai_state']);
+});

@@ -9,7 +9,7 @@ describe("onboarding form with mocked network", () => {
   it("skips optional details and submits only the authenticated user's preferences", async () => {
     render(<ProfileForm onboarding/>);
     fireEvent.change(screen.getByLabelText("အမည်"),{target:{value:"Min"}});
-    fireEvent.click(screen.getByRole("button",{name:"ရွေးချယ်ဖြည့်သည့်အချက်များကို ကျော်မည်"}));
+    fireEvent.click(screen.getByRole("button",{name:"မဖြစ်မနေမဟုတ်တဲ့ အချက်တွေကို ကျော်ရန်"}));
     fireEvent.click(screen.getByRole("button",{name:"သိမ်းပြီး စတင်ရန်"}));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
     const [,options] = vi.mocked(fetch).mock.calls[0];

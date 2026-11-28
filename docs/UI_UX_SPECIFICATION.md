@@ -1,5 +1,11 @@
 # UI/UX Specification
 
+## Burmese copy remediation (2026-11-28)
+
+Use natural, consistent Myanmar Unicode instead of literal English jargon: daily remainder = `ဒီနေ့ ထပ်သုံးနိုင်သေးတဲ့ငွေ`, savings goal = `စုငွေရည်မှန်းချက်`, transfer action = `လွှဲငွေမှတ်ရန်`, and reserved/protected balance = `သီးသန့်ဖယ်ထားငွေ`. Daily remainder and budget remainder are separate labels. Budget/goal targets never imply expenses, forecasts never imply received income, and transfer/payment buttons explicitly record bookkeeping rather than move bank money. Receipt guidance distinguishes local image processing, reviewed text use, separate AI transmission and final financial confirmation.
+
+Default categories show Burmese only when marked `is_default` and their canonical names match known defaults. User-created/renamed labels and stored/CSV names are preserved. AI can resolve default Burmese aliases to original owned IDs but never guess ambiguous/custom collisions. Do not translate user data by rewriting the database. Myanmar text uses natural letter spacing and room for stacked glyphs; preserve the existing obsidian/violet design. Calendar uses full weekday names and 44px-minimum day buttons in a labeled/focusable internal horizontal scroll region on narrow phones. Offline cache v4 carries revised bilingual copy; activation remains explicit, with no forced reload.
+
 The interface uses premium obsidian `#171821`, refined violet `#7567F8`, soft lavender `#D8D5FF`, cool neutral light/dark surfaces, Manrope, Noto Sans Myanmar, tabular money, 44px-class touch targets, and visible focus rings. Green and red are reserved for semantic income/expense states rather than brand decoration. Mobile uses safe-area-aware bottom navigation; desktop uses a fixed sidebar.
 
 The dashboard order is header, balance, daily status, quick actions, spending, budgets, insight, recent records. Loading, empty, error, confirmation, and toast states are required as features arrive. Phase 1 supports 320–1440px, system/light/dark themes, a balance privacy toggle, and bilingual navigation. Preview figures are labeled; they are not production records.

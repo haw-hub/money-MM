@@ -11,9 +11,12 @@ export const extractionSchema=z.object({needs_clarification:z.boolean(),question
 export const budgetSchema=z.object({needs_clarification:z.boolean(),question:z.string().max(500),budgets:z.array(z.object({category:z.string().max(60),amount:positiveMoney,month:z.string().regex(/^\d{4}-\d{2}$/),reason:z.string().min(1).max(400)}).strict()).max(20)}).strict();
 export const factKeys=['total','income','expense','spendable','protected','shortfall','todayExpense','dailyAllowance','remainingToday','budgetAllocated','expectedIncome'] as const;
 // Monetary facts are rendered by deterministic code, never model arithmetic.
-export const chatSchema=z.object({explanation:z.string().min(1).max(3000).refine(s=>!/[0-9၀-၉]/.test(s),'Use fact keys, not numeric claims'),facts:z.array(z.enum(factKeys)).max(11)}).strict();
+export const chatSchema=z.object({explanation:z.string().trim().min(1).max(3000)
+ .regex(/^[^0-9၀-၉]*$/,'Use fact keys, not numeric claims')
+ .refine(s=>!s.replace(/\{\{([a-zA-Z]+)\}\}/g,(token,key)=>factKeys.includes(key)?'':token).match(/[{}]/),'Only allowlisted fact placeholders are supported'),facts:z.array(z.enum(factKeys)).max(11)}).strict();
 export const preferencesSchema=z.object({allow_gemini:z.boolean(),allow_groq:z.boolean(),share_summary:z.boolean(),save_history:z.boolean()}).strict();
-export const requestSchema=z.object({task:z.enum(['extract','chat','budget']),text:z.string().trim().min(1).max(3000),language:z.enum(['my','en']),request_key:z.uuid(),conversation:z.uuid().nullable()}).strict();
+export const recentMessageSchema=z.object({role:z.enum(['user','assistant']),content:z.string().trim().min(1).max(400)}).strict();
+export const requestSchema=z.object({task:z.enum(['extract','chat','budget']),text:z.string().trim().min(1).max(3000),language:z.enum(['my','en']),request_key:z.uuid(),conversation:z.uuid().nullable(),share_recent:z.boolean().optional(),recent_messages:z.array(recentMessageSchema).max(4).optional()}).strict().refine(p=>!p.recent_messages?.length||(p.task==='chat'&&p.share_recent===true),'Recent context requires explicit chat-only sharing');
 const confirmedEntry=entryInput.refine(p=>!p.id&&!p.version&&['income','expense','transfer'].includes(p.kind));
 const confirmedBudget=planInput.refine(p=>p.kind==='budget');
 export const confirmSchema=z.object({draft_id:z.uuid(),confirmed:z.literal(true),request_key:z.uuid(),kind:z.enum(['extract','budget']),items:z.array(z.union([confirmedEntry,confirmedBudget])).min(1).max(20)}).strict().superRefine((p,c)=>{

@@ -9,7 +9,7 @@ const money=z.string().regex(/^-?\d+$/);
 export const snapshotSchema=z.object({
   wallets:z.array(z.object({id:z.uuid(),name:z.string(),type:z.string(),currency:z.literal("MMK"),opening_balance:money,include_in_total:z.boolean(),archived:z.boolean(),color:z.string(),version:z.number().int()})),
   transactions:z.array(z.object({id:z.uuid(),wallet_id:z.uuid(),destination_wallet_id:z.uuid().nullable(),category_id:z.uuid().nullable(),refund_of:z.uuid().nullable(),kind:z.enum(["income","expense","transfer","refund","adjustment"]),amount:money,description:z.string(),notes:z.string(),occurred_on:z.string(),version:z.number().int()})),
-  categories:z.array(z.object({id:z.uuid(),name:z.string(),type:z.enum(["income","expense"])})),
+  categories:z.array(z.object({id:z.uuid(),name:z.string(),type:z.enum(["income","expense"]),is_default:z.boolean().optional()})),
 });
 const planningSchema=snapshotSchema.extend({
   plans:z.array(z.object({id:z.uuid(),kind:z.enum(['budget','reservation','goal','bill','rule']),name:z.string(),amount:money,wallet_id:z.uuid().nullable(),category_id:z.uuid().nullable(),funding_id:z.uuid().nullable(),due_on:z.string(),next_on:z.string(),frequency:z.enum(['daily','weekly','monthly','yearly','custom']),interval_days:z.number().int(),notes:z.string(),priority:z.enum(['low','normal','high']),entry_kind:z.enum(['income','expense']),active:z.boolean(),version:z.number().int()})),

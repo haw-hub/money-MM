@@ -7,6 +7,7 @@ import {configuredProviders,createProvider,ProviderError,financialProviderAllowe
 import {contextFor,factsFor,instruction,outputJsonSchema,resolveExtraction,resolveBudgets,renderChat} from '@/lib/ai/domain';
 import {privacyText} from '@/lib/ai/privacy';
 import {assertMmkExtraction} from '@/lib/ai/currency';
+import {appHelp} from '@/lib/ai/app-help';
 import type {PlanningSnapshot,planningSummary} from '@/lib/finance/planning';
 export const emptyPreferences={allow_gemini:false,allow_groq:false,share_summary:false,save_history:false};
 export function limits(){const parse=(value:string|undefined,fallback:number)=>value&&/^\d+$/.test(value)?Math.max(1,Math.min(fallback,Number(value))):fallback;return {user:parse(process.env.AI_DAILY_USER_LIMIT,20),global:parse(process.env.AI_DAILY_GLOBAL_LIMIT,100)};}
@@ -16,7 +17,12 @@ export async function aiState(db:SupabaseClient){
  return {...state,limit:Math.min(state.limit,limits().user),providers:configuredProviders(),primary:process.env.AI_PROVIDER==='gemini'?'gemini' as const:'groq' as const};
 }
 export async function runAI(db:SupabaseClient,input:z.infer<typeof requestSchema>,snapshot:PlanningSnapshot,planning:ReturnType<typeof planningSummary>,today:string){
- const text=privacyText(input.text),state=await aiState(db);
+ // Validate context here too: service callers must not bypass the API contract.
+ input=requestSchema.parse(input);
+ const text=privacyText(input.text),recent=input.share_recent&&input.task==='chat'?input.recent_messages?.map(m=>({...m,content:privacyText(m.content)}))??[]:[],state=await aiState(db);
+ // Known product instructions do not need private summaries or cloud inference.
+ const help=input.task==='chat'?appHelp(text,input.language):null;
+ if(help)return {kind:'chat',answer:help,id:input.conversation,provider:'local',source:'app-guide',usage:state};
  if(input.task==='extract')assertMmkExtraction(text);
  const primary:ProviderName=process.env.AI_PROVIDER==='gemini'?'gemini':'groq';
  if(!financialProviderAllowed(primary))throw new Error('AI_PROVIDER_POLICY_BLOCKED');
@@ -26,7 +32,7 @@ export async function runAI(db:SupabaseClient,input:z.infer<typeof requestSchema
  const provider=createProvider(primary);if(!provider)throw new Error('AI_NOT_CONFIGURED');
  const fallbackName=process.env.AI_FALLBACK_PROVIDER;
  const fallback=(fallbackName==='gemini'||fallbackName==='groq')&&fallbackName!==primary&&financialProviderAllowed(fallbackName)&&permitted(fallbackName)?createProvider(fallbackName):null;
- const payload=JSON.stringify({request:text,context:contextFor(input.task,snapshot,planning,today)});
+ const payload=JSON.stringify({request:text,context:contextFor(input.task,snapshot,planning,today),...(recent.length?{recent_messages:recent}:{})});
  if(payload.length>20000)throw new Error('AI_CONTEXT_TOO_LARGE');
  let current=provider;
  for(let attempt=0;attempt<2;attempt++){
@@ -47,6 +53,9 @@ export async function runAI(db:SupabaseClient,input:z.infer<typeof requestSchema
    return {...result,id:complete.data,provider:current.name,usage};
   }catch(error){
    await db.rpc('ai_request_finish',{request_id:requestId,outcome:'error',result:null,prompt_text:'',conversation:null});
+   // A short automatic retry cannot resolve a provider quota window. Do not
+   // consume another app slot or send the same private request to a fallback.
+   if(error instanceof ProviderError&&error.status===429)throw new Error('AI_PROVIDER_RATE_LIMITED');
    if(attempt===0&&error instanceof ProviderError&&error.transient){current=fallback??provider;await new Promise(resolve=>setTimeout(resolve,250));continue;}
    if(error instanceof Error&&['AI_CLARIFICATION_REQUIRED','AI_DUPLICATE_PROPOSAL'].includes(error.message))throw error;
    throw new Error(error instanceof ProviderError?'AI_PROVIDER_UNAVAILABLE':'AI_INVALID_RESPONSE');

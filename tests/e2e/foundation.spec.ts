@@ -18,7 +18,7 @@ test("reset navigation and explicit preview work", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("link",{name:"စကားဝှက် မေ့နေပါသလား။"}).click();
   await expect(page).toHaveURL(/\/forgot-password$/);
-  await page.getByRole("link",{name:"UI နမူနာကြည့်ရန်"}).click();
+  await page.getByRole("link",{name:"အက်ပ်ပုံစံ ကြည့်ရန်"}).click();
   await expect(page).toHaveURL(/\/preview$/);
   await expect(page.getByText("UI နမူနာ · Preview only")).toBeVisible();
 });

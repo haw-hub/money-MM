@@ -2,14 +2,14 @@ import 'server-only';
 import {z} from 'zod';
 import type {ProviderName} from './contracts';
 export interface AIProvider{readonly name:ProviderName;readonly model:string;generate(system:string,input:string,schema:Record<string,unknown>):Promise<unknown>}
-export class ProviderError extends Error{constructor(public readonly transient:boolean){super('AI_PROVIDER_UNAVAILABLE');}}
+export class ProviderError extends Error{constructor(public readonly transient:boolean,public readonly status?:number){super('AI_PROVIDER_UNAVAILABLE');}}
 export function providerConfig(name:ProviderName,env:Record<string,string|undefined>=process.env){
  const prefix=name.toUpperCase(),key=env[`${prefix}_API_KEY`]?.trim(),model=env[`${prefix}_MODEL`]?.trim();
  if(!key||!model||env[`${prefix}_FREE_TIER_CONFIRMED`]!=='true'||!/^[a-zA-Z0-9_./-]{1,100}$/.test(model)||model.includes('..'))return null;
  return {key,model};
 }
 async function responseJson(response:Response){
- if(!response.ok){await response.body?.cancel();throw new ProviderError(response.status===429||response.status>=500);}
+ if(!response.ok){await response.body?.cancel();throw new ProviderError(response.status===429||response.status>=500,response.status);}
  const reader=response.body?.getReader();if(!reader)throw new ProviderError(false);
  const parts:Uint8Array[]=[];let size=0;
  while(true){const p=await reader.read();if(p.done)break;size+=p.value.length;if(size>100000){await reader.cancel();throw new ProviderError(false);}parts.push(p.value);}

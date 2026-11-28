@@ -4,6 +4,17 @@ Unit tests cover money formatting now and every finance invariant in Phase 3. In
 
 Responsive screenshot targets: 320, 375, 390, 430, 768, 1024, and 1440px. CI gates: lint, TypeScript, unit/integration tests, E2E on supported environment, production build, secret scan. Live provider/database tests are reported separately from local tests.
 
+## Latest remediation verification — 2026-11-28
+
+- Normal suite: **31 passed files / 364 tests** (208 unit/component + 156 integration); four opt-in live provider tests skipped. Currency and OCR audit reproductions are now safe-behavior regressions, not passing defect demonstrations.
+- `audit-ai-currency.test.ts`: 14 foreign code/name/symbol/attached/crypto cases reject even with a noncompliant mocked provider; only `ai_state` is read, no attempt/draft/confirm RPC is called. `csp.test.ts` additionally checks ordinary MMK extraction and development/production policy boundaries.
+- `audit-ocr-cancellation.test.ts`: ten native-worker lifecycle cases (initial load, language load, initialization, recognition, timeout, late decode/progress, success and errors). No eventual handle resolution is required to terminate the worker.
+- `category-label.test.ts`: default-only display translation, preservation of canonical/custom/renamed/prototype-property labels, deterministic Burmese AI alias resolution and collision rejection. Burmese dashboard/report/planning/AI/profile assertions use the revised meaningful copy; daily and budget remainder have separate labels.
+- Actual application scanner/decoder TypeScript is transpiled only inside the E2E test harness and injected with the page nonce; no public debug endpoint is shipped. Chromium loads real same-origin packaged worker/core/eng/mya assets, scans synthetic PNG pixels without POST/external requests, and cancels while worker-script loading is deliberately stalled. This is not general real-world Burmese accuracy or phone memory testing.
+- **10/10 Chromium E2E**: previous Auth/CSRF/locale/mobile/PWA regressions, plus immediate stalled-worker cancellation and enforced fresh production CSP (injected non-nonced scripts blocked; theme/locale hydration works). Auth is disabled in this separate local build; it is not hosted owner/write acceptance.
+- Authenticated empty-account development UI: 112 measured checks (eight routes × seven CSS widths × light/dark), no document overflow; calendar targets at least 44px inside a labeled internal scroll region. Wait for real headings and measure actual CSS width, not just a requested desktop WebView viewport. Expanded receipt panel adds seven widths, with all privacy consents unchanged/off. Budget dialog opened/canceled at 320px. Light theme restored, viewport reset, screenshot ignored at `artifacts/burmese-dashboard.jpg`.
+- Production build, lint, typecheck and whitespace checks pass. No new live AI request, hosted SQL/financial mutation, deploy, billing or credential change. Earlier HTTP 429/provider and hosted/operational gates remain open. Historical results below are not newer verification.
+
 ## Phase 2 executed layers
 
 - `tests/integration/database.test.ts`: executes both actual SQL migrations unchanged in PGlite PostgreSQL. Only Supabase's platform `auth.users`, `auth.uid()` and roles are test fixtures. Checks default provisioning, cross-user SELECT/UPDATE/DELETE denial, forged ownership, anonymous rejection, column grants, atomic/retry-safe onboarding, invalid timezone/money rejection, profile scoping, and self-deletion cascades. Does not test a hosted PostgREST/Auth deployment.
@@ -41,6 +52,12 @@ The user has applied migration 004. Hosted anonymous denial checks pass, the aut
 
 ## Phase 5 coverage
 
+Latest authorized release rerun (2026-11-28) supersedes the earlier tuning outcome below: **404 normal tests passed**, six opt-in checks skipped by default; the separate final live chat-quality run passed **2/2** using synthetic data. Provider 429 now has safe status metadata, distinct API/UI messaging and no automatic resend/fallback/second quota reservation. The earlier tuning failures remain useful historical evidence, not the latest smoke result. See PROJECT_STATUS for remaining hosted/network/operational boundaries and deployment progress.
+
+2026-11-28 answer-quality additions: `ai-chat.test.ts` checks exact inline BigInt fact rendering, unknown/malformed/prototype placeholders, duplicated/empty fact sections, provider-visible no-digit pattern, truthful context flags/metric definitions, actual app navigation, bounded explicit recent context and narrow reviewed bilingual local app-help. Service/API/UI regressions check default-off/per-question excerpt opt-in, blocked sensitive or privileged context before contact, fresh fact rendering, local guidance without cloud/summary consent/quota/history, composer clearing and no implicit financial writes. Full regression command outcomes are recorded in the latest PROJECT_STATUS section.
+
+`RUN_LIVE_AI_QUALITY=1 pnpm exec vitest run tests/integration/ai-chat-live.test.ts` is a separate opt-in two-request synthetic check, stopped after provider failure with no retry/fallback. Earlier tuning attempts also tested the reported app-help question directly against the provider and found unreliable Burmese/focus and hidden runtime validation; that known question now uses reviewed local guidance. The last tuning run was not green and final complete live acceptance is unresolved; do not conflate normal skipped cloud tests or earlier passing finance/follow-up samples with universal AI quality. No personal snapshot/consent/history/financial record is changed by these direct diagnostics.
+
 - `ai-domain.test.ts`: Myanmar numerals/magnitudes/separators, fractional/identifier rejection, bilingual owned-name resolution, amount/date/wallet hallucination guards, ambiguous/archived/future/duplicate proposals, strict output schemas, budget versions/preview totals and exact code-rendered chat facts.
 - `ai-providers.test.ts`: isolated mocked fetch; missing/unchecked credentials, configurable models/fixed endpoints/header secrets, structured-output request contracts, no tools/paid tier, sanitized rate/server/truncated/oversized responses. Gemini transport is not an enabled personal-finance provider.
 - `ai-service.test.ts`: mocked provider/database transport; draft-only generation, no implicit confirmation, privacy and currency rejection before outbound requests, no unconsented/policy-blocked fallback, separate retry reservations, quota denial, minimized context and invalid output failure.
@@ -63,7 +80,7 @@ The user has now applied migration 005. Live anonymous denial checks pass; the a
 
 ## Comprehensive audit (2026-11-27–28)
 
-Current counts: 188 unit/component + 147 integration tests pass (335 total), with four opt-in live tests skipped by default. Security-focused existing subset passes 185 tests; these overlap the full suite and must not be added to its total. Production build, eight Chromium E2E, lint/typecheck/peers, dependency audit and current-known-key-value source/client-asset scans were executed. Hosted read-only diagnostics cover all 19 application table/view resources and three snapshot/state RPCs as anonymous; this is not hosted two-user RLS proof.
+Historical audit baseline: 188 unit/component + 147 integration tests passed (335 total), with four opt-in live tests skipped by default. These are not the current remediation counts. Security-focused existing subset passed 185 overlapping tests. Production build, eight Chromium E2E, lint/typecheck/peers, dependency audit and then-current-known-key-value source/client-asset scans were executed. Hosted read-only diagnostics covered all 19 application table/view resources and three snapshot/state RPCs as anonymous; this was not hosted two-user RLS proof.
 
 New audit-only probes:
 
